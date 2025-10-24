@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53a578947a919df469dfbdb87f6ba9d2, type: 3}
+  m_Name: CropShop
+  m_EditorClassIdentifier: 
+  items:
+  - {fileID: 11400000, guid: 89ac4b216fa2fea4586f4cc2361e019d, type: 2}
+  - {fileID: 11400000, guid: 80cd3b74c7d44464eaa6d1df98e6e1d4, type: 2}
+  - {fileID: 11400000, guid: 8253128ab88c50a449987e5e94b7f35b, type: 2}
+  - {fileID: 11400000, guid: f0d62d093ddd77d49b6f751d017b9598, type: 2}

@@ -1,0 +1,32 @@
+{
+  "project_info": {
+    "project_number": "68000418718",
+    "firebase_url": "https://little-valley-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "little-valley",
+    "storage_bucket": "little-valley.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:68000418718:ios:d94af83ccf6aebf8cca48f",
+        "android_client_info": {
+          "package_name": "com.littlevalley.game2d"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFvpqPhthyvMBjTP9lHnj3_wCRy-PW-90"
+        }
+      ],
+      "services": {
+        "analytics_service": {
+          "status": 0
+        },
+        "appinvite_service": {
+          "status": 1
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

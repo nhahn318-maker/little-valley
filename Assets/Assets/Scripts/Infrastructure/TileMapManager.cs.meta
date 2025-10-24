@@ -1,0 +1,22 @@
+fileFormatVersion: 2
+guid: d380a54b82d2adb4aa98eacae75b2bcd
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - dugSoilRuleTile: {instanceID: 0}
+  - wetSoilRuleTile: {instanceID: 0}
+  - databaseManager: {instanceID: 0}
+  - tm_Ground: {instanceID: 0}
+  - tm_Grass: {instanceID: 0}
+  - tm_Forest: {instanceID: 0}
+  - tm_Crop: {instanceID: 0}
+  - tm_Soil: {instanceID: 0}
+  - tm_WetSoil: {instanceID: 0}
+  - tb_Crop: {fileID: 11400000, guid: e340891ece2a0b84fab83cf22e65fc6d, type: 2}
+  - tb_BeeTroot: {fileID: 11400000, guid: 0cb09dc229b965544a7834617c9f72e5, type: 2}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
