@@ -13,6 +13,13 @@ public class BuildingPlacer : MonoBehaviour {
     public Wallet playerWallet;
     public GameObject ghostPrefab;
 
+    // --- thêm field cấu hình ---
+    [SerializeField] LayerMask noBuildLayers;   // chọn layer NoBuild (forest_tree, vách đá…)
+    [SerializeField] bool checkTiles = true;
+    [SerializeField] bool checkColliders = true;
+    [SerializeField] float colliderMargin = 0f; // >0 nới rộng vùng kiểm tra một chút (tuỳ chọn)
+
+
     // state
     BuildingDefinition _def;
     Vector2Int _footprint;         // ★ bản sao kích thước, KHÔNG sửa ScriptableObject
@@ -72,23 +79,54 @@ public class BuildingPlacer : MonoBehaviour {
 
     bool IsAreaValid(BoundsInt area)
     {
-        foreach (var p in area.allPositionsWithin)
+        // 1) Tile check
+        if (checkTiles)
         {
-            if (!HasAnyTile(buildableMaps, p)) return false;
-            if (HasAnyTile(blockerMaps, p)) return false;
+            foreach (var p in area.allPositionsWithin)
+            {
+                if (!HasAnyTile(buildableMaps, p, grid)) return false; // phải nằm trên nền cho phép
+                if (HasAnyTile(blockerMaps, p, grid)) return false;   // không đè tile cấm
+            }
         }
-        // ★ kiểm tra chồng công trình 1 lần
+
+        // 2) Không đè công trình đã đặt
         if (BuildingMapService.I != null && !BuildingMapService.I.AreaFree(area)) return false;
+
+        // 3) Collider check (bắt mép tán cây, đá, object tự do…)
+        if (checkColliders && noBuildLayers.value != 0)
+        {
+            Vector3 cs = grid.cellSize;
+            // tâm footprint
+            Vector2 center = (Vector2)grid.GetCellCenterWorld(area.position) +
+                             new Vector2((area.size.x - 1) * cs.x * 0.5f,
+                                         (area.size.y - 1) * cs.y * 0.5f);
+            // kích thước footprint
+            Vector2 size = new Vector2(area.size.x * cs.x, area.size.y * cs.y);
+            if (colliderMargin != 0f) size += Vector2.one * colliderMargin; // nới/thu tuỳ ý
+
+            if (Physics2D.OverlapBox(center, size, 0f, noBuildLayers))
+                return false;
+        }
+
         return true;
     }
 
-    static bool HasAnyTile(Tilemap[] maps, Vector3Int p)
+
+    // Nếu có nhiều Grid khác nhau, dùng bản HasAnyTile này:
+    static bool HasAnyTile(Tilemap[] maps, Vector3Int p, Grid refGrid)
     {
-        if (maps == null) return false;
-        for (int i = 0; i < maps.Length; ++i)
-            if (maps[i] && maps[i].HasTile(p)) return true;
+        if (maps == null || refGrid == null) return false;
+        Vector3 world = refGrid.CellToWorld(p);
+        foreach (var m in maps)
+        {
+            if (!m) continue;
+            var g = m.layoutGrid;              // Grid của tilemap đó
+            Vector3Int local = g ? g.WorldToCell(world) : p;
+            if (m.HasTile(local)) return true;
+        }
         return false;
     }
+
 
     void Place(Vector3Int origin)
     {
