@@ -34,8 +34,9 @@ public class ShopUI : MonoBehaviour {
 
 
     void OnEnable() {
+		Debug.Log("[ShopUI] OnEnable -> EnsureScrollSetup + BuildList");
         EnsureScrollSetup();
-        BuildList();
+		BuildList();
 
         if (buttonExit != null) {
             buttonExit.onClick.RemoveAllListeners();
@@ -84,8 +85,9 @@ public class ShopUI : MonoBehaviour {
     public void OpenShop() {
         if (shopPanel != null) shopPanel.SetActive(true);
         if (playerMovement != null) playerMovement.enabled = false;
-        EnsureScrollSetup();
-        BuildList();
+		Debug.Log("[ShopUI] OpenShop -> EnsureScrollSetup + BuildList");
+		EnsureScrollSetup();
+		BuildList();
     }
 
     // ==== Đóng shop ====
@@ -97,27 +99,35 @@ public class ShopUI : MonoBehaviour {
     // ==== Xây UI danh sách item ====
     void BuildList()
     {
-        // 0) Clear list cũ
-        for (int i = listParent.childCount - 1; i >= 0; i--)
-            Destroy(listParent.GetChild(i).gameObject);
+		Debug.Log($"[ShopUI] BuildList start. Mode={mode}");
+		// 0) Clear list cũ
+		if (listParent == null)
+		{
+			Debug.LogWarning("[ShopUI] listParent NULL.");
+			return;
+		}
+		Debug.Log($"[ShopUI] Clearing old children: {listParent.childCount}");
+		for (int i = listParent.childCount - 1; i >= 0; i--)
+			Destroy(listParent.GetChild(i).gameObject);
 
         // =========================
         // 1) NHÁNH BUILDING
         // =========================
-        if (mode == ShopMode.Building)
+		if (mode == ShopMode.Building)
         {
-            if (!buildingDB)
+			if (!buildingDB)
             {
                 Debug.LogWarning("[ShopUI] Chưa gán BuildingShopDB.");
                 return;
             }
-            if (buildingDB.items == null || buildingDB.items.Count == 0)
+			if (buildingDB.items == null || buildingDB.items.Count == 0)
             {
                 Debug.LogWarning("[ShopUI] BuildingShopDB trống.");
                 return;
             }
+			Debug.Log($"[ShopUI] Building items count = {buildingDB.items.Count}");
 
-            foreach (var def in buildingDB.items)
+			foreach (var def in buildingDB.items)
             {
                 if (!def) continue;
 
@@ -139,20 +149,23 @@ public class ShopUI : MonoBehaviour {
                 // Nếu ShopRowUI có API phụ (không bắt buộc), có thể gọi thêm:
                 // row.SetExtra($"{def.sizeInCells.x}×{def.sizeInCells.y} • Sức chứa {def.capacity}");
                 // row.SetInteractable(wallet ? wallet.CanAfford(def.price) : true);
-            }
-            return; // ĐÃ xử lý xong Building
+			}
+			SnapScrollToTop();
+			return; // ĐÃ xử lý xong Building
         }
 
         // =========================
         // 2) NHÁNH BUY/SELL (giữ nguyên logic cũ)
         // =========================
-        if (!listParent || !itemPrefab || !shopDB || shopDB.items == null)
+		if (!listParent || !itemPrefab || !shopDB || shopDB.items == null)
         {
             Debug.LogWarning("[ShopUI] Thiếu tham chiếu hoặc DB rỗng (Buy/Sell).");
             return;
         }
+		Debug.Log($"[ShopUI] ShopDB items length = {shopDB.items.Length}");
 
-        foreach (var item in shopDB.items)
+		int created = 0;
+		foreach (var item in shopDB.items)
         {
             if (item == null) continue;
 
@@ -162,11 +175,11 @@ public class ShopUI : MonoBehaviour {
             int price = 0;
             if (mode == ShopMode.Buy)
             {
-                if (!TryGetIntField(item, "buyPrice", out price)) continue;
+				if (!TryGetIntField(item, "buyPrice", out price)) { Debug.LogWarning($"[ShopUI] Item '{name}' thiếu buyPrice."); continue; }
             }
             else // Sell
             {
-                if (!TryGetIntField(item, "sellPrice", out price)) continue;
+				if (!TryGetIntField(item, "sellPrice", out price)) { Debug.LogWarning($"[ShopUI] Item '{name}' thiếu sellPrice."); continue; }
 
                 if (sellOnlyShowOwned)
                 {
@@ -175,11 +188,11 @@ public class ShopUI : MonoBehaviour {
                 }
             }
 
-            var go = Instantiate(itemPrefab, listParent);
+			var go = Instantiate(itemPrefab, listParent);
             var row = go.GetComponent<ShopRowUI>();
-            if (!row) { Debug.LogWarning("[ShopUI] itemPrefab thiếu ShopRowUI."); Destroy(go); continue; }
+			if (!row) { Debug.LogWarning("[ShopUI] itemPrefab thiếu ShopRowUI."); Destroy(go); continue; }
 
-            if (mode == ShopMode.Buy)
+			if (mode == ShopMode.Buy)
             {
                 row.Setup(ShopMode.Buy, name, price, icon, () =>
                 {
@@ -197,8 +210,39 @@ public class ShopUI : MonoBehaviour {
                     else { BuildList(); LoadDataManager.RaiseGoldChanged(); }
                 });
             }
-        }
+			created++;
+		}
+		SnapScrollToTop();
+		Debug.Log($"[ShopUI] BuildList done. Created rows = {created}");
     }
+
+	// Đưa ScrollRect về đầu danh sách để tránh nội dung bị tuột xuống lần mở đầu
+	private void SnapScrollToTop()
+	{
+		var rt = listParent as RectTransform;
+		if (rt == null) return;
+		var scrollRect = rt.GetComponentInParent<ScrollRect>();
+		StartCoroutine(SnapScrollToTopNextFrame(rt, scrollRect));
+	}
+
+	private System.Collections.IEnumerator SnapScrollToTopNextFrame(RectTransform content, ScrollRect scrollRect)
+	{
+		// Chờ 2 frame để Unity hoàn tất mọi layout/calculation (ContentSizeFitter, VLG, masks)
+		yield return null;
+		yield return null;
+		Canvas.ForceUpdateCanvases();
+		LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+		if (scrollRect != null)
+		{
+			// Ép cấu hình an toàn (tránh tụt do inertia/elastic)
+			scrollRect.movementType = ScrollRect.MovementType.Clamped;
+			scrollRect.inertia = false;
+			scrollRect.StopMovement();
+			scrollRect.verticalNormalizedPosition = 1f; // top
+		}
+		// đảm bảo Content không bị offset âm
+		content.anchoredPosition = new Vector2(content.anchoredPosition.x, 0f);
+	}
 
 
     // Helper: lấy field int bằng reflection (hỗ trợ cả field lẫn property)
