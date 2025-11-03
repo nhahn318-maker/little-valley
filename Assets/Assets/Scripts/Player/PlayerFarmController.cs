@@ -23,12 +23,16 @@ public class PlayerFarmController : MonoBehaviour {
     [SerializeField] private ItemData cabbageData;            // optional
     [SerializeField] private ItemData tomatoData;             // NEW optional
     [SerializeField] private ItemData watermelonData;         // NEW optional
+    [SerializeField] private ItemData strawberryData;         // NEW optional
+    [SerializeField] private ItemData grapesData;
 
     [Header("Grow Config (seconds per stage)")]
     [SerializeField] private float beetrootSecondsPerStage = 20f;
     [SerializeField] private float cabbageSecondsPerStage = 25f;
     [SerializeField] private float tomatoSecondsPerStage = 18f; // tuỳ chỉnh
     [SerializeField] private float watermelonSecondsPerStage = 30f; // tuỳ chỉnh
+    [SerializeField] private float strawberrySecondsPerStage = 22f; // tuỳ chỉnh
+    [SerializeField] private float grapesSecondsPerStage = 22f;
 
     [Header("Player")]
     [SerializeField] private Player player;
@@ -188,6 +192,8 @@ public class PlayerFarmController : MonoBehaviour {
                     case CropType.Cabbage: data = cabbageData ?? GetItemDataByName("Cabbage"); break;
                     case CropType.Tomato: data = tomatoData ?? GetItemDataByName("Tomato"); break;
                     case CropType.Watermelon: data = watermelonData ?? GetItemDataByName("Watermelon"); break;
+                    case CropType.Strawberry: data = strawberryData ?? GetItemDataByName("Strawberry"); break;
+                    case CropType.Grapes: data = grapesData ?? GetItemDataByName("Grapes"); break;
                 }
                 if (data != null) player.inventory.AddByData(data);
             }
@@ -321,7 +327,8 @@ public class PlayerFarmController : MonoBehaviour {
         if (cur.itemName == "Cabbage_Seeds") { cropType = CropType.Cabbage; seedName = cur.itemName; return true; }
         if (cur.itemName == "Tomato_Seeds") { cropType = CropType.Tomato; seedName = cur.itemName; return true; }
         if (cur.itemName == "Watermelon_Seeds") { cropType = CropType.Watermelon; seedName = cur.itemName; return true; }
-
+        if (cur.itemName == "Strawberry_Seeds") { cropType = CropType.Strawberry; seedName = cur.itemName; return true; }
+        if (cur.itemName == "Grapes_Seeds") { cropType = CropType.Grapes; seedName = cur.itemName; return true; }
         return false;
     }
 
@@ -359,6 +366,8 @@ public class PlayerFarmController : MonoBehaviour {
             case CropType.Cabbage: return cabbageSecondsPerStage;
             case CropType.Tomato: return tomatoSecondsPerStage;
             case CropType.Watermelon: return watermelonSecondsPerStage;
+            case CropType.Strawberry: return strawberrySecondsPerStage;
+            case CropType.Grapes: return grapesSecondsPerStage;
             default: return 0f;
         }
     }

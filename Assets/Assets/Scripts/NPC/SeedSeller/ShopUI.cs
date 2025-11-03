@@ -34,6 +34,7 @@ public class ShopUI : MonoBehaviour {
 
 
     void OnEnable() {
+        EnsureScrollSetup();
         BuildList();
 
         if (buttonExit != null) {
@@ -42,10 +43,48 @@ public class ShopUI : MonoBehaviour {
         }
     }
 
+    // Đảm bảo listParent có Vertical Layout Group và ContentSizeFitter để scroll
+    void EnsureScrollSetup()
+    {
+        if (listParent == null) return;
+
+        var rt = listParent.GetComponent<RectTransform>();
+        if (rt == null) return;
+
+        // Kiểm tra nếu listParent là ScrollRect thay vì Content
+        var scrollRect = listParent.GetComponent<ScrollRect>();
+        if (scrollRect != null && scrollRect.content != null)
+        {
+            // Chuyển listParent sang Content thật sự
+            listParent = scrollRect.content;
+            rt = listParent.GetComponent<RectTransform>();
+        }
+
+        // Thêm Vertical Layout Group nếu chưa có
+        var layoutGroup = listParent.GetComponent<VerticalLayoutGroup>();
+        if (layoutGroup == null)
+        {
+            layoutGroup = listParent.gameObject.AddComponent<VerticalLayoutGroup>();
+            layoutGroup.childForceExpandWidth = true;
+            layoutGroup.childControlWidth = true;
+            layoutGroup.spacing = 10;
+            layoutGroup.padding = new RectOffset(0, 0, 50, 0);
+        }
+
+        // Thêm ContentSizeFitter nếu chưa có
+        var contentSizeFitter = listParent.GetComponent<ContentSizeFitter>();
+        if (contentSizeFitter == null)
+        {
+            contentSizeFitter = listParent.gameObject.AddComponent<ContentSizeFitter>();
+            contentSizeFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+    }
+
     // ==== Mở shop ====
     public void OpenShop() {
         if (shopPanel != null) shopPanel.SetActive(true);
         if (playerMovement != null) playerMovement.enabled = false;
+        EnsureScrollSetup();
         BuildList();
     }
 
