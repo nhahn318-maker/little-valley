@@ -15,6 +15,7 @@ public class PlayerFarmController : MonoBehaviour {
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private Animator anim;
     [SerializeField] private TileMapManager tileMapManager;
+    [SerializeField] private SeasonManager seasonManager;
 
     [Header("Inventory/Items")]
     [SerializeField] private Toolbar_UI toolbar;
@@ -98,6 +99,15 @@ public class PlayerFarmController : MonoBehaviour {
         if (!TryGetSelectedSeedCropType(out var cropType, out var seedName))
         {
             Debug.Log("Slot hiện tại không phải hạt giống được hỗ trợ.");
+            return;
+        }
+
+        // Kiểm tra mùa nếu có SeasonManager
+        if (seasonManager != null && !IsCropAvailableInCurrentSeason(cropType))
+        {
+            Season currentSeason = seasonManager.GetCurrentSeason();
+            string seasonName = seasonManager.GetSeasonName(currentSeason);
+            Debug.Log($"Không thể trồng {cropType} vào mùa {seasonName}. Hãy đợi mùa phù hợp.");
             return;
         }
 
@@ -408,5 +418,44 @@ public class PlayerFarmController : MonoBehaviour {
     {
         // Cho cuốc khi là cỏ hoặc nền đất thường (không planted)
         return state == TilemapState.Grass || state == TilemapState.Ground;
+    }
+
+    /// <summary>
+    /// Kiểm tra crop có thể trồng vào mùa hiện tại không
+    /// Có thể override method này để tùy chỉnh logic theo mùa
+    /// </summary>
+    private bool IsCropAvailableInCurrentSeason(CropType cropType)
+    {
+        if (seasonManager == null) return true; // Nếu không có SeasonManager thì cho phép tất cả
+
+        Season currentSeason = seasonManager.GetCurrentSeason();
+
+        // Mapping crop với mùa có thể trồng (có thể tùy chỉnh)
+        switch (cropType)
+        {
+            case CropType.Beetroot:
+                return currentSeason == Season.Spring || currentSeason == Season.Fall;
+            
+            case CropType.Cabbage:
+                return currentSeason == Season.Spring || currentSeason == Season.Fall;
+            
+            case CropType.Tomato:
+                return currentSeason == Season.Summer;
+            
+            case CropType.Watermelon:
+                return currentSeason == Season.Summer;
+            
+            case CropType.Strawberry:
+                return currentSeason == Season.Spring || currentSeason == Season.Summer;
+            
+            case CropType.Grapes:
+                return currentSeason == Season.Summer || currentSeason == Season.Fall;
+            
+            case CropType.Pumpkin:
+                return currentSeason == Season.Fall;
+            
+            default:
+                return true; // Mặc định cho phép tất cả
+        }
     }
 }

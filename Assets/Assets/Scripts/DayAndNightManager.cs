@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public class DayAndNightManager : MonoBehaviour {
     [Header("UI")]
     [SerializeField] private Text textTimeInGame;
+    [SerializeField] private Text textSeason; // Hiển thị mùa hiện tại (optional)
 
     [Header("Time Scale")]
     [Tooltip("1 giây thật = dayMultiplayer giây trong game. Ví dụ 500 nghĩa là 1s thật = ~8.3 phút game.")]
@@ -14,6 +15,9 @@ public class DayAndNightManager : MonoBehaviour {
     [Header("Lighting")]
     [SerializeField] private Light2D light2D;
     [SerializeField] private Gradient gradient;
+
+    [Header("Season")]
+    [SerializeField] private SeasonManager seasonManager;
 
     /// <summary>
     /// GameTime tuyệt đối (giây) = UnixNow (giây) * dayMultiplayer.
@@ -37,6 +41,12 @@ public class DayAndNightManager : MonoBehaviour {
         return (float)secInDay;
     }
 
+    private void Start()
+    {
+        // Tự tìm SeasonManager nếu chưa gán
+        if (seasonManager == null) seasonManager = FindObjectOfType<SeasonManager>();
+    }
+
     private void Update()
     {
         // Tính HH:mm trong 1 ngày game dựa trên đồng hồ game tuyệt đối
@@ -46,6 +56,16 @@ public class DayAndNightManager : MonoBehaviour {
         int gameMinutes = Mathf.FloorToInt((secondsOfDay % 3600f) / 60f);
         if (textTimeInGame != null)
             textTimeInGame.text = $"{gameHours:00}:{gameMinutes:00}";
+
+        // Hiển thị mùa nếu có textSeason
+        if (textSeason != null && seasonManager != null)
+        {
+            Season currentSeason = seasonManager.GetCurrentSeason();
+            string seasonName = seasonManager.GetSeasonName(currentSeason);
+            int daysInSeason = seasonManager.GetDaysInCurrentSeason();
+            int year = seasonManager.GetCurrentYear();
+            textSeason.text = $"Mùa {seasonName} - Ngày {daysInSeason + 1} - Năm {year}";
+        }
 
         // Đổi màu ánh sáng theo tiến trình ngày (0..1)
         if (light2D != null && gradient != null)

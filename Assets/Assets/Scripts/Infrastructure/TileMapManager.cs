@@ -15,6 +15,7 @@ public class TileMapManager : MonoBehaviour {
     [SerializeField] private FirebaseDatabaseManager databaseManager;
     [SerializeField] private PlayerFarmController playerFarmController;
     [SerializeField] private DayAndNightManager dayNight; // NEW: dùng để lấy GameTime
+    [SerializeField] private SeasonManager seasonManager;
 
     [Header("Tilemaps")]
     public Tilemap tm_Ground;
@@ -77,6 +78,50 @@ public class TileMapManager : MonoBehaviour {
         // Bắt đầu theo dõi khô đất
         if (decayRoutine != null) StopCoroutine(decayRoutine);
         decayRoutine = StartCoroutine(SoilDecayWatcher());
+
+        // Subscribe vào event đổi mùa
+        if (seasonManager != null)
+            seasonManager.OnSeasonChanged += OnSeasonChanged;
+    }
+
+    private void OnDestroy()
+    {
+        // Unsubscribe khi destroy
+        if (seasonManager != null)
+            seasonManager.OnSeasonChanged -= OnSeasonChanged;
+    }
+
+    /// <summary>
+    /// Xử lý khi đổi mùa: xóa các crop không phù hợp mùa mới
+    /// </summary>
+    private void OnSeasonChanged(Season newSeason)
+    {
+        if (LoadDataManager.userInGame?.mapInGame?.lstTilemapDetail == null) return;
+
+        bool anyChanged = false;
+        int removedCount = 0;
+
+        foreach (var detail in LoadDataManager.userInGame.mapInGame.lstTilemapDetail)
+        {
+            // Chỉ xử lý các ô đã trồng crop
+            if (detail.tilemapState == TilemapState.Planted && detail.crop != CropType.None)
+            {
+                // Kiểm tra crop có phù hợp mùa mới không
+                if (!IsCropAvailableInSeason(detail.crop, newSeason))
+                {
+                    // Xóa crop, chuyển về đất ướt
+                    var cell = new Vector3Int(detail.x, detail.y, 0);
+                    SetHarvested(detail.x, detail.y, TilemapState.WetSoil);
+                    removedCount++;
+                    anyChanged = true;
+                }
+            }
+        }
+
+        if (anyChanged)
+        {
+            Debug.Log($"[TileMapManager] Đã xóa {removedCount} crop không phù hợp mùa {seasonManager.GetSeasonName(newSeason)}");
+        }
     }
 
     private void OnDisable()
@@ -201,17 +246,19 @@ public class TileMapManager : MonoBehaviour {
                 // Ghi mốc game-time khi là đất trống (không có crop)
                 if (d.tilemapState == TilemapState.WetSoil || d.tilemapState == TilemapState.Soil)
                 {
-                    d.crop = CropType.None;
-                    d.growthStage = 0;
-                    d.watered = (state == TilemapState.WetSoil);
-                    EnsureStateAnchor(d); // mốc bắt đầu tính khô
+                d.crop = CropType.None;
+                d.growthStage = 0;
+                d.watered = (state == TilemapState.WetSoil);
+                d.plantedSeason = -1; // Reset mùa trồng
+                EnsureStateAnchor(d); // mốc bắt đầu tính khô
                 }
                 else if (d.tilemapState == TilemapState.Grass || d.tilemapState == TilemapState.Ground)
                 {
-                    d.crop = CropType.None;
-                    d.growthStage = 0;
-                    d.watered = false;
-                    ResetStateAnchor(d);
+                d.crop = CropType.None;
+                d.growthStage = 0;
+                d.watered = false;
+                d.plantedSeason = -1; // Reset mùa trồng
+                ResetStateAnchor(d);
                 }
 
                 SaveMap();
@@ -273,6 +320,12 @@ public class TileMapManager : MonoBehaviour {
                 d.growthStage = 0;
                 d.watered = wasWet;
 
+                // Lưu mùa khi trồng
+                if (seasonManager != null)
+                    d.plantedSeason = (int)seasonManager.GetCurrentSeason();
+                else
+                    d.plantedSeason = -1;
+
                 SaveMap();
                 ApplyDetail(d);
                 return;
@@ -295,6 +348,7 @@ public class TileMapManager : MonoBehaviour {
                                 : 0;
                 d.growthStage = 0;
                 d.watered = (terrainAfter == TilemapState.WetSoil);
+                d.plantedSeason = -1; // Reset mùa trồng
 
                 SaveMap();
                 ApplyDetail(d);
@@ -545,6 +599,40 @@ public class TileMapManager : MonoBehaviour {
         }
 
         if (anyChanged) SaveMap();
+    }
+
+    /// <summary>
+    /// Kiểm tra crop có thể trồng vào mùa cụ thể không
+    /// </summary>
+    private bool IsCropAvailableInSeason(CropType cropType, Season season)
+    {
+        // Mapping crop với mùa có thể trồng (giống logic trong PlayerFarmController)
+        switch (cropType)
+        {
+            case CropType.Beetroot:
+                return season == Season.Spring || season == Season.Fall;
+            
+            case CropType.Cabbage:
+                return season == Season.Spring || season == Season.Fall;
+            
+            case CropType.Tomato:
+                return season == Season.Summer;
+            
+            case CropType.Watermelon:
+                return season == Season.Summer;
+            
+            case CropType.Strawberry:
+                return season == Season.Spring || season == Season.Summer;
+            
+            case CropType.Grapes:
+                return season == Season.Summer || season == Season.Fall;
+            
+            case CropType.Pumpkin:
+                return season == Season.Fall;
+            
+            default:
+                return true; // Mặc định cho phép tất cả
+        }
     }
 
 }

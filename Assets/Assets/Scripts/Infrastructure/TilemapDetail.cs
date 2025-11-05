@@ -27,6 +27,9 @@ public class TilemapDetail
 
     public float lastGameSecond;
 
+    // Mùa khi trồng crop (để kiểm tra khi đổi mùa)
+    public int plantedSeason { get; set; } = -1; // -1 = không xác định
+
     public TilemapDetail() { }
     public TilemapDetail(int x, int y, TilemapState state)
     {
