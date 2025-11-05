@@ -83866,6 +83866,8 @@ MonoBehaviour:
   - {fileID: 293995529060138504, guid: 0f6076aa8525b5e42bd51762d8a8a01f, type: 3}
   - {fileID: 5795808103941523881, guid: e5c818cd0c3a69d4da268dab258bb96d, type: 3}
   - {fileID: 293995529060138504, guid: d679fd8fd8de5104095fced076e275a0, type: 3}
+  - {fileID: 293995529060138504, guid: 8d416dc8f53ccb44fb069e009d706285, type: 3}
+  - {fileID: 5795808103941523881, guid: ad3c52f4fb2988d41932a4937b0237a3, type: 3}
 --- !u!114 &973275641
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -84597,7 +84599,7 @@ MonoBehaviour:
   m_Elasticity: 0.1
   m_Inertia: 1
   m_DecelerationRate: 0.135
-  m_ScrollSensitivity: 1
+  m_ScrollSensitivity: 30
   m_Viewport: {fileID: 1966786059}
   m_HorizontalScrollbar: {fileID: 0}
   m_VerticalScrollbar: {fileID: 1637801277}
@@ -106866,7 +106868,7 @@ MonoBehaviour:
   m_Elasticity: 0.1
   m_Inertia: 0
   m_DecelerationRate: 0.135
-  m_ScrollSensitivity: 1
+  m_ScrollSensitivity: 30
   m_Viewport: {fileID: 303840600}
   m_HorizontalScrollbar: {fileID: 0}
   m_VerticalScrollbar: {fileID: 865515065}
@@ -107486,7 +107488,7 @@ MonoBehaviour:
   anim: {fileID: 1743249296}
   inventoryBackground: {fileID: 1576259025}
   shopPanel: {fileID: 336324760}
-  shopCropPanel: {fileID: 0}
+  shopCropPanel: {fileID: 1292773742}
   shopBuildingPanel: {fileID: 1321732066}
 --- !u!50 &1229209944
 Rigidbody2D:
@@ -107547,18 +107549,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: aa98d84c51eba7147927317e98883c6d, type: 2}
   - {fileID: 11400000, guid: 39d13333f67fdec4492d9abf5d26e95d, type: 2}
   - {fileID: 11400000, guid: 938c7803c6a1a5843bd5eca659dc6f87, type: 2}
+  - {fileID: 11400000, guid: aa15a9dc55957974dad08643b5f1b040, type: 2}
   beetrootData: {fileID: 11400000, guid: 89ac4b216fa2fea4586f4cc2361e019d, type: 2}
   cabbageData: {fileID: 11400000, guid: 80cd3b74c7d44464eaa6d1df98e6e1d4, type: 2}
   tomatoData: {fileID: 11400000, guid: 8253128ab88c50a449987e5e94b7f35b, type: 2}
   watermelonData: {fileID: 11400000, guid: f0d62d093ddd77d49b6f751d017b9598, type: 2}
   strawberryData: {fileID: 11400000, guid: b1e2bc9eca1cd9641aa0c8001b216472, type: 2}
   grapesData: {fileID: 11400000, guid: 6d7abd3915ecb2a44abb77a13882d796, type: 2}
+  pumpkinData: {fileID: 11400000, guid: 60afe87e622b6c64a9b8e9fd52a321f2, type: 2}
   beetrootSecondsPerStage: 3
   cabbageSecondsPerStage: 2
   tomatoSecondsPerStage: 3
   watermelonSecondsPerStage: 3
   strawberrySecondsPerStage: 22
   grapesSecondsPerStage: 22
+  pumpkinSecondsPerStage: 25
   player: {fileID: 1229209947}
 --- !u!114 &1229209947
 MonoBehaviour:
@@ -136152,6 +136157,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3e5f8bf3c6ed3354ba41c296d168b024, type: 2}
   - {fileID: 11400000, guid: d32bb72c2e797e04ab0ad4eae25ecb06, type: 2}
   - {fileID: 11400000, guid: 1a4f84381d18a8347a0c220c2c8a4d68, type: 2}
+  lstTb_Pumpkin:
+  - {fileID: 11400000, guid: d597b61673d78214db1dff68f09810e8, type: 2}
+  - {fileID: 11400000, guid: 9f832a8393c1254439595b1e4f49bfc0, type: 2}
+  - {fileID: 11400000, guid: c6bee46eb8063474186596dff1049717, type: 2}
+  - {fileID: 11400000, guid: 85d23e5db1799d14689e1c0479cb86d6, type: 2}
+  - {fileID: 11400000, guid: f67cdba5cc8da7e46b74b83e3bcd8ad4, type: 2}
   wetSoilDurationGame: 7200
   soilDurationGame: 14400
   decayCheckIntervalRealSeconds: 2
@@ -136453,7 +136464,7 @@ MonoBehaviour:
   m_Elasticity: 0.1
   m_Inertia: 0
   m_DecelerationRate: 0.135
-  m_ScrollSensitivity: 1
+  m_ScrollSensitivity: 30
   m_Viewport: {fileID: 340280454}
   m_HorizontalScrollbar: {fileID: 0}
   m_VerticalScrollbar: {fileID: 1668639893}

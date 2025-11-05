@@ -35,6 +35,7 @@ public class TileMapManager : MonoBehaviour {
     [SerializeField] private List<TileBase> lstTb_Watermelon;   // NEW
     [SerializeField] private List<TileBase> lstTb_Strawberry;   // NEW
     [SerializeField] private List<TileBase> lstTb_Grapes;
+    [SerializeField] private List<TileBase> lstTb_Pumpkin;
 
     [Header("Soil Dry Settings (GAME time, seconds)")]
     [Tooltip("WetSoil tồn tại tối đa (giây game). Mặc định: 2 giờ.")]
@@ -455,6 +456,7 @@ public class TileMapManager : MonoBehaviour {
     public List<TileBase> WatermelonStages => lstTb_Watermelon;
     public List<TileBase> StrawberryStages => lstTb_Strawberry;
     public List<TileBase> GrapesStages => lstTb_Grapes;
+    public List<TileBase> PumpkinStages => lstTb_Pumpkin;
 
     public List<TileBase> GetStages(CropType crop)
     {
@@ -466,6 +468,7 @@ public class TileMapManager : MonoBehaviour {
             case CropType.Watermelon: return lstTb_Watermelon;
             case CropType.Strawberry: return lstTb_Strawberry;
             case CropType.Grapes: return lstTb_Grapes;
+            case CropType.Pumpkin: return lstTb_Pumpkin;
             default: return null;
         }
     }
