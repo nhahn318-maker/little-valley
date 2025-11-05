@@ -21,6 +21,7 @@ public class TileMapManager : MonoBehaviour {
     public Tilemap tm_Ground;
     public Tilemap tm_Grass;
     public Tilemap tm_Forest;
+    public Tilemap tm_ForestTree;  // NEW: Tilemap riêng cho cây (Forest_Tree)
     public Tilemap tm_Crop;
     public Tilemap tm_Soil;
     public Tilemap tm_WetSoil;
@@ -37,6 +38,17 @@ public class TileMapManager : MonoBehaviour {
     [SerializeField] private List<TileBase> lstTb_Strawberry;   // NEW
     [SerializeField] private List<TileBase> lstTb_Grapes;
     [SerializeField] private List<TileBase> lstTb_Pumpkin;
+
+    [Header("Forest Tree Tiles by Season")]
+    [Tooltip("Tiles cây cho mùa xuân và hạ (chung màu, theo thứ tự, phải khớp với tiles trong Forest tilemap)")]
+    [SerializeField] private List<TileBase> forestTiles_SpringSummer = new List<TileBase>();
+    [Tooltip("Tiles cây cho mùa thu (theo thứ tự, phải khớp với SpringSummer)")]
+    [SerializeField] private List<TileBase> forestTiles_Fall = new List<TileBase>();
+    [Tooltip("Tiles cây cho mùa đông (nếu không có, sẽ dùng SpringSummer)")]
+    [SerializeField] private List<TileBase> forestTiles_Winter = new List<TileBase>();
+    
+    // Dictionary để map tile hiện tại sang tile mùa mới
+    private Dictionary<TileBase, int> tileToIndexMap = new Dictionary<TileBase, int>();
 
     [Header("Soil Dry Settings (GAME time, seconds)")]
     [Tooltip("WetSoil tồn tại tối đa (giây game). Mặc định: 2 giờ.")]
@@ -81,7 +93,36 @@ public class TileMapManager : MonoBehaviour {
 
         // Subscribe vào event đổi mùa
         if (seasonManager != null)
+        {
             seasonManager.OnSeasonChanged += OnSeasonChanged;
+            Debug.Log("[TileMapManager] Đã subscribe vào OnSeasonChanged event");
+        }
+        else
+        {
+            Debug.LogError("[TileMapManager] SeasonManager là NULL! Không thể subscribe vào event đổi mùa!");
+        }
+
+        // Khởi tạo mapping tiles cho Forest
+        InitializeForestTileMapping();
+        
+        // Debug: Liệt kê tất cả tiles hiện có trong Forest_Tree
+        if (tm_ForestTree != null)
+        {
+            DebugForestTiles();
+        }
+        
+        // Áp dụng tiles cho mùa hiện tại
+        if (seasonManager != null && tm_ForestTree != null)
+        {
+            Season currentSeason = seasonManager.GetCurrentSeason();
+            Debug.Log($"[TileMapManager] Khởi tạo với mùa hiện tại: {currentSeason}");
+            Debug.Log($"[TileMapManager] SpringSummer tiles: {forestTiles_SpringSummer.Count}, Fall tiles: {forestTiles_Fall.Count}, Winter tiles: {forestTiles_Winter.Count}");
+            ApplyForestTilesForSeason(currentSeason);
+        }
+        else
+        {
+            Debug.LogWarning($"[TileMapManager] SeasonManager hoặc tm_ForestTree null khi khởi tạo! tm_ForestTree: {(tm_ForestTree != null ? "OK" : "NULL")}");
+        }
     }
 
     private void OnDestroy()
@@ -92,35 +133,55 @@ public class TileMapManager : MonoBehaviour {
     }
 
     /// <summary>
-    /// Xử lý khi đổi mùa: xóa các crop không phù hợp mùa mới
+    /// Xử lý khi đổi mùa: xóa các crop không phù hợp mùa mới và đổi tiles cây
     /// </summary>
     private void OnSeasonChanged(Season newSeason)
     {
-        if (LoadDataManager.userInGame?.mapInGame?.lstTilemapDetail == null) return;
+        Debug.Log($"[TileMapManager] OnSeasonChanged được gọi! Mùa mới: {newSeason}");
+        
+        if (LoadDataManager.userInGame?.mapInGame?.lstTilemapDetail == null)
+        {
+            Debug.LogWarning("[TileMapManager] LoadDataManager.userInGame.mapInGame.lstTilemapDetail is null!");
+        }
 
         bool anyChanged = false;
         int removedCount = 0;
 
-        foreach (var detail in LoadDataManager.userInGame.mapInGame.lstTilemapDetail)
+        if (LoadDataManager.userInGame?.mapInGame?.lstTilemapDetail != null)
         {
-            // Chỉ xử lý các ô đã trồng crop
-            if (detail.tilemapState == TilemapState.Planted && detail.crop != CropType.None)
+            foreach (var detail in LoadDataManager.userInGame.mapInGame.lstTilemapDetail)
             {
-                // Kiểm tra crop có phù hợp mùa mới không
-                if (!IsCropAvailableInSeason(detail.crop, newSeason))
+                // Chỉ xử lý các ô đã trồng crop
+                if (detail.tilemapState == TilemapState.Planted && detail.crop != CropType.None)
                 {
-                    // Xóa crop, chuyển về đất ướt
-                    var cell = new Vector3Int(detail.x, detail.y, 0);
-                    SetHarvested(detail.x, detail.y, TilemapState.WetSoil);
-                    removedCount++;
-                    anyChanged = true;
+                    // Kiểm tra crop có phù hợp mùa mới không
+                    if (!IsCropAvailableInSeason(detail.crop, newSeason))
+                    {
+                        // Xóa crop, chuyển về đất ướt
+                        var cell = new Vector3Int(detail.x, detail.y, 0);
+                        SetHarvested(detail.x, detail.y, TilemapState.WetSoil);
+                        removedCount++;
+                        anyChanged = true;
+                    }
                 }
+            }
+
+            if (anyChanged)
+            {
+                Debug.Log($"[TileMapManager] Đã xóa {removedCount} crop không phù hợp mùa {seasonManager.GetSeasonName(newSeason)}");
             }
         }
 
-        if (anyChanged)
+        // Đổi tiles cây theo mùa mới
+        Debug.Log($"[TileMapManager] Kiểm tra tm_ForestTree: {(tm_ForestTree != null ? "OK" : "NULL")}");
+        if (tm_ForestTree != null)
         {
-            Debug.Log($"[TileMapManager] Đã xóa {removedCount} crop không phù hợp mùa {seasonManager.GetSeasonName(newSeason)}");
+            Debug.Log($"[TileMapManager] Bắt đầu đổi tiles cây cho mùa {newSeason}");
+            ApplyForestTilesForSeason(newSeason);
+        }
+        else
+        {
+            Debug.LogError("[TileMapManager] tm_ForestTree là NULL! Không thể đổi tiles cây. Hãy gán Forest_Tree vào Inspector!");
         }
     }
 
@@ -632,6 +693,251 @@ public class TileMapManager : MonoBehaviour {
             
             default:
                 return true; // Mặc định cho phép tất cả
+        }
+    }
+
+    /// <summary>
+    /// Khởi tạo mapping giữa tiles và index để swap theo mùa
+    /// </summary>
+    private void InitializeForestTileMapping()
+    {
+        if (tm_ForestTree == null) return;
+
+        tileToIndexMap.Clear();
+
+        // Lấy tất cả tiles từ SpringSummer (mùa mặc định)
+        for (int i = 0; i < forestTiles_SpringSummer.Count; i++)
+        {
+            if (forestTiles_SpringSummer[i] != null)
+            {
+                tileToIndexMap[forestTiles_SpringSummer[i]] = i;
+            }
+        }
+
+        // Cũng map tiles từ Fall để có thể swap ngược lại
+        for (int i = 0; i < forestTiles_Fall.Count; i++)
+        {
+            if (forestTiles_Fall[i] != null)
+            {
+                // Nếu chưa có trong map, thêm vào
+                if (!tileToIndexMap.ContainsKey(forestTiles_Fall[i]))
+                {
+                    tileToIndexMap[forestTiles_Fall[i]] = i;
+                }
+            }
+        }
+
+        // Map tiles từ Winter nếu có
+        for (int i = 0; i < forestTiles_Winter.Count; i++)
+        {
+            if (forestTiles_Winter[i] != null)
+            {
+                if (!tileToIndexMap.ContainsKey(forestTiles_Winter[i]))
+                {
+                    tileToIndexMap[forestTiles_Winter[i]] = i;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Áp dụng tiles cây cho mùa cụ thể
+    /// </summary>
+    private void ApplyForestTilesForSeason(Season season)
+    {
+        if (tm_ForestTree == null)
+        {
+            Debug.LogWarning("[TileMapManager] tm_ForestTree is null!");
+            return;
+        }
+
+        List<TileBase> targetTiles = GetForestTilesForSeason(season);
+        if (targetTiles == null || targetTiles.Count == 0)
+        {
+            Debug.LogWarning($"[TileMapManager] Không có tiles cho mùa {season}. TargetTiles count: {(targetTiles?.Count ?? 0)}");
+            return;
+        }
+
+        Debug.Log($"[TileMapManager] Bắt đầu đổi tiles cho mùa {season}. Số tiles target: {targetTiles.Count}");
+
+        // Duyệt qua tất cả các cell có tile trong Forest_Tree tilemap
+        int swappedCount = 0;
+        int notFoundCount = 0;
+        int nullTileCount = 0;
+
+        BoundsInt bounds = tm_ForestTree.cellBounds;
+        Debug.Log($"[TileMapManager] Forest_Tree bounds: {bounds}");
+
+        // Mở rộng bounds một chút để đảm bảo không bỏ sót
+        bounds.min -= new Vector3Int(1, 1, 0);
+        bounds.max += new Vector3Int(1, 1, 0);
+
+        for (int x = bounds.min.x; x < bounds.max.x; x++)
+        {
+            for (int y = bounds.min.y; y < bounds.max.y; y++)
+            {
+                var cell = new Vector3Int(x, y, 0);
+                TileBase currentTile = tm_ForestTree.GetTile(cell);
+
+                if (currentTile != null)
+                {
+                    // Tìm index của tile hiện tại
+                    int tileIndex = FindTileIndex(currentTile);
+                    
+                    if (tileIndex >= 0)
+                    {
+                        if (tileIndex < targetTiles.Count && targetTiles[tileIndex] != null)
+                        {
+                            // Kiểm tra xem tile mới có khác tile cũ không
+                            if (currentTile != targetTiles[tileIndex])
+                            {
+                                // Thay thế bằng tile của mùa mới
+                                tm_ForestTree.SetTile(cell, targetTiles[tileIndex]);
+                                swappedCount++;
+                            }
+                        }
+                        else
+                        {
+                            nullTileCount++;
+                            Debug.LogWarning($"[TileMapManager] Tile tại index {tileIndex} trong targetTiles là null hoặc vượt quá phạm vi");
+                        }
+                    }
+                    else
+                    {
+                        notFoundCount++;
+                        // Debug log chi tiết cho vài tiles đầu tiên
+                        if (notFoundCount <= 3)
+                        {
+                            Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho tile: {currentTile.name} tại cell ({x}, {y})");
+                        }
+                    }
+                }
+            }
+        }
+
+        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} tiles cây cho mùa {season}. Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
+    }
+
+    /// <summary>
+    /// Tìm index của một tile trong bất kỳ danh sách mùa nào
+    /// Sử dụng nhiều cách so sánh để tăng độ chính xác
+    /// </summary>
+    private int FindTileIndex(TileBase tile)
+    {
+        if (tile == null) return -1;
+
+        // Cách 1: So sánh reference trực tiếp (nhanh nhất)
+        // Tìm trong SpringSummer trước (mùa mặc định)
+        for (int i = 0; i < forestTiles_SpringSummer.Count; i++)
+        {
+            if (forestTiles_SpringSummer[i] != null)
+            {
+                // So sánh reference
+                if (forestTiles_SpringSummer[i] == tile)
+                    return i;
+                // So sánh tên (fallback)
+                if (forestTiles_SpringSummer[i].name == tile.name)
+                    return i;
+            }
+        }
+
+        // Tìm trong Fall
+        for (int i = 0; i < forestTiles_Fall.Count; i++)
+        {
+            if (forestTiles_Fall[i] != null)
+            {
+                if (forestTiles_Fall[i] == tile)
+                    return i;
+                if (forestTiles_Fall[i].name == tile.name)
+                    return i;
+            }
+        }
+
+        // Tìm trong Winter
+        for (int i = 0; i < forestTiles_Winter.Count; i++)
+        {
+            if (forestTiles_Winter[i] != null)
+            {
+                if (forestTiles_Winter[i] == tile)
+                    return i;
+                if (forestTiles_Winter[i].name == tile.name)
+                    return i;
+            }
+        }
+
+        return -1; // Không tìm thấy
+    }
+
+    /// <summary>
+    /// Debug: Liệt kê tất cả tiles hiện có trong Forest_Tree
+    /// </summary>
+    private void DebugForestTiles()
+    {
+        if (tm_ForestTree == null) return;
+
+        var bounds = tm_ForestTree.cellBounds;
+        HashSet<TileBase> uniqueTiles = new HashSet<TileBase>();
+
+        for (int x = bounds.min.x; x < bounds.max.x; x++)
+        {
+            for (int y = bounds.min.y; y < bounds.max.y; y++)
+            {
+                var cell = new Vector3Int(x, y, 0);
+                TileBase tile = tm_ForestTree.GetTile(cell);
+                if (tile != null)
+                {
+                    uniqueTiles.Add(tile);
+                }
+            }
+        }
+
+        Debug.Log($"[TileMapManager] Tìm thấy {uniqueTiles.Count} loại tiles khác nhau trong Forest_Tree:");
+        foreach (var tile in uniqueTiles)
+        {
+            Debug.Log($"  - {tile.name} (Type: {tile.GetType().Name})");
+        }
+
+        // So sánh với tiles trong SpringSummer list
+        Debug.Log($"[TileMapManager] SpringSummer list có {forestTiles_SpringSummer.Count} tiles:");
+        for (int i = 0; i < forestTiles_SpringSummer.Count; i++)
+        {
+            if (forestTiles_SpringSummer[i] != null)
+            {
+                bool foundInScene = uniqueTiles.Contains(forestTiles_SpringSummer[i]);
+                Debug.Log($"  [{i}] {forestTiles_SpringSummer[i].name} - {(foundInScene ? "✓ CÓ trong scene" : "✗ KHÔNG có trong scene")}");
+            }
+            else
+            {
+                Debug.LogWarning($"  [{i}] NULL");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lấy danh sách tiles cho mùa cụ thể
+    /// </summary>
+    private List<TileBase> GetForestTilesForSeason(Season season)
+    {
+        switch (season)
+        {
+            case Season.Spring:
+            case Season.Summer:
+                // Xuân và Hạ dùng chung tiles
+                return forestTiles_SpringSummer;
+            
+            case Season.Fall:
+                // Thu có tiles riêng
+                return forestTiles_Fall;
+            
+            case Season.Winter:
+                // Đông: nếu có tiles riêng thì dùng, không thì dùng SpringSummer
+                if (forestTiles_Winter != null && forestTiles_Winter.Count > 0)
+                    return forestTiles_Winter;
+                else
+                    return forestTiles_SpringSummer; // Dùng chung với xuân/hạ
+            
+            default:
+                return forestTiles_SpringSummer; // Mặc định
         }
     }
 
