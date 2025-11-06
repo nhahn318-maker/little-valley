@@ -3,7 +3,7 @@ guid: 85a10bd61a38615408d119bae859c314
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
-  serializedVersion: 12
+  serializedVersion: 13
   mipmaps:
     mipMapMode: 0
     enableMipMap: 0
@@ -239,7 +239,15 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
-      physicsShape: []
+      physicsShape:
+      - - {x: 5, y: -22}
+        - {x: 0, y: -22}
+        - {x: -7, y: -20}
+        - {x: -5, y: -16}
+        - {x: -4, y: -11}
+        - {x: 4, y: -11}
+        - {x: 4, y: -17}
+        - {x: 7, y: -20}
       tessellationDetail: 0
       bones: []
       spriteID: 03014941bcd9ce8418549180d173f73c
@@ -575,7 +583,18 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
-      physicsShape: []
+      physicsShape:
+      - - {x: 7, y: -18}
+        - {x: 7, y: -20}
+        - {x: 5, y: -22}
+        - {x: -2, y: -22}
+        - {x: -3, y: -21}
+        - {x: -7, y: -20}
+        - {x: -7, y: -18}
+        - {x: -4, y: -15}
+        - {x: -4, y: -10}
+        - {x: 4, y: -10}
+        - {x: 4, y: -16}
       tessellationDetail: 0
       bones: []
       spriteID: ec7e9230c8c1d6f4a81a1c815160b2b1
@@ -659,7 +678,21 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
-      physicsShape: []
+      physicsShape:
+      - - {x: 7, y: -20}
+        - {x: 5, y: -22}
+        - {x: -2, y: -22}
+        - {x: -3, y: -21}
+        - {x: -3, y: -20}
+        - {x: -7, y: -20}
+        - {x: -7, y: -18}
+        - {x: -5, y: -16}
+        - {x: -4, y: -16}
+        - {x: -4, y: -11}
+        - {x: 4, y: -11}
+        - {x: 4, y: -16}
+        - {x: 5, y: -16}
+        - {x: 7, y: -18}
       tessellationDetail: 0
       bones: []
       spriteID: 664631fa685a10b499d3fadb3d0046c1

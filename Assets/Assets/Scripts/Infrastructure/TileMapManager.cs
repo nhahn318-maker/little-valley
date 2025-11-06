@@ -49,6 +49,9 @@ public class TileMapManager : MonoBehaviour {
     
     // Dictionary để map tile hiện tại sang tile mùa mới
     private Dictionary<TileBase, int> tileToIndexMap = new Dictionary<TileBase, int>();
+    
+    // Dictionary để lưu mapping từ cell position đến index của tile (dựa trên SpringSummer)
+    private Dictionary<Vector3Int, int> cellToTileIndexMap = new Dictionary<Vector3Int, int>();
 
     [Header("Soil Dry Settings (GAME time, seconds)")]
     [Tooltip("WetSoil tồn tại tối đa (giây game). Mặc định: 2 giờ.")]
@@ -104,6 +107,9 @@ public class TileMapManager : MonoBehaviour {
 
         // Khởi tạo mapping tiles cho Forest
         InitializeForestTileMapping();
+        
+        // Khởi tạo mapping từ cell position đến tile index
+        InitializeCellToTileIndexMapping();
         
         // Debug: Liệt kê tất cả tiles hiện có trong Forest_Tree
         if (tm_ForestTree != null)
@@ -197,11 +203,53 @@ public class TileMapManager : MonoBehaviour {
     private void GenerateNewGrassMap()
     {
         var details = new List<TilemapDetail>();
-        var b = tm_Ground.cellBounds;
-        for (int x = b.min.x; x < b.max.x; x++)
-            for (int y = b.min.y; y < b.max.y; y++)
+        
+        // Tính bounds hợp nhất từ tất cả các tilemaps để đảm bảo không bỏ sót tiles
+        BoundsInt bounds = tm_Ground != null ? tm_Ground.cellBounds : new BoundsInt();
+        
+        // Thêm tm_Grass vào bounds để đảm bảo tất cả tiles cỏ đã vẽ sẵn đều được quản lý
+        if (tm_Grass != null)
+        {
+            var grassBounds = tm_Grass.cellBounds;
+            bounds.min = Vector3Int.Min(bounds.min, grassBounds.min);
+            bounds.max = Vector3Int.Max(bounds.max, grassBounds.max);
+        }
+        
+        if (tm_Forest != null)
+        {
+            var forestBounds = tm_Forest.cellBounds;
+            bounds.min = Vector3Int.Min(bounds.min, forestBounds.min);
+            bounds.max = Vector3Int.Max(bounds.max, forestBounds.max);
+        }
+        
+        if (tm_ForestTree != null)
+        {
+            var forestTreeBounds = tm_ForestTree.cellBounds;
+            bounds.min = Vector3Int.Min(bounds.min, forestTreeBounds.min);
+            bounds.max = Vector3Int.Max(bounds.max, forestTreeBounds.max);
+        }
+        
+        if (tm_Crop != null)
+        {
+            var cropBounds = tm_Crop.cellBounds;
+            bounds.min = Vector3Int.Min(bounds.min, cropBounds.min);
+            bounds.max = Vector3Int.Max(bounds.max, cropBounds.max);
+        }
+        
+        if (tm_Soil != null)
+        {
+            var soilBounds = tm_Soil.cellBounds;
+            bounds.min = Vector3Int.Min(bounds.min, soilBounds.min);
+            bounds.max = Vector3Int.Max(bounds.max, soilBounds.max);
+        }
+        
+        // Tạo tiles cho tất cả các vị trí trong bounds hợp nhất
+        for (int x = bounds.min.x; x < bounds.max.x; x++)
+            for (int y = bounds.min.y; y < bounds.max.y; y++)
                 details.Add(new TilemapDetail(x, y, TilemapState.Grass));
+        
         LoadDataManager.userInGame.mapInGame = new Map(details);
+        Debug.Log($"[TileMapManager] Generated map với bounds: {bounds}, tổng số tiles: {details.Count}");
     }
 
     public void RenderMap(Map map)
@@ -241,8 +289,9 @@ public class TileMapManager : MonoBehaviour {
                 tm_Soil.SetTile(cell, null);
                 tm_WetSoil.SetTile(cell, null);
                 tm_Crop.SetTile(cell, null);
-                // 🔁 QUAN TRỌNG: KHÔNG vẽ overlay cỏ ở tm_Grass. Giữ nguyên nền ở tm_Ground đã sơn sẵn.
-                tm_Grass.SetTile(cell, null);
+                // 🔁 QUAN TRỌNG: KHÔNG xóa tiles cỏ đã vẽ sẵn trong tm_Grass. 
+                // Giữ nguyên tiles đã vẽ sẵn trong scene (không set null, không set tile mới)
+                // Chỉ xóa các layer khác (Soil, WetSoil, Crop) để hiển thị cỏ
                 break;
 
             case TilemapState.Planted:
@@ -290,148 +339,134 @@ public class TileMapManager : MonoBehaviour {
         d.plantedAt = 0;
     }
 
+    /// <summary>
+    /// Đảm bảo tile tồn tại trong lstTilemapDetail, nếu chưa có thì thêm vào
+    /// </summary>
+    private TilemapDetail EnsureTileExists(int x, int y)
+    {
+        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
+        
+        // Tìm tile hiện có
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].x == x && list[i].y == y)
+                return list[i];
+        }
+        
+        // Nếu không tìm thấy, tạo mới và thêm vào list
+        var newDetail = new TilemapDetail(x, y, TilemapState.Grass);
+        list.Add(newDetail);
+        Debug.Log($"[TileMapManager] Đã tự động thêm tile ({x}, {y}) vào lstTilemapDetail");
+        return newDetail;
+    }
+
     // ====== State APIs + Save + Apply ======
     public void SetTerrainState(int x, int y, TilemapState state)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
+        var d = EnsureTileExists(x, y);
+        
+        // Không cho chuyển Planted -> WetSoil trực tiếp
+        if (d.tilemapState == TilemapState.Planted && state == TilemapState.WetSoil) return;
+
+        d.tilemapState = state;
+
+        // Ghi mốc game-time khi là đất trống (không có crop)
+        if (d.tilemapState == TilemapState.WetSoil || d.tilemapState == TilemapState.Soil)
         {
-            var d = list[i];
-            if (d.x == x && d.y == y)
-            {
-                // Không cho chuyển Planted -> WetSoil trực tiếp
-                if (d.tilemapState == TilemapState.Planted && state == TilemapState.WetSoil) return;
-
-                d.tilemapState = state;
-
-                // Ghi mốc game-time khi là đất trống (không có crop)
-                if (d.tilemapState == TilemapState.WetSoil || d.tilemapState == TilemapState.Soil)
-                {
-                d.crop = CropType.None;
-                d.growthStage = 0;
-                d.watered = (state == TilemapState.WetSoil);
-                d.plantedSeason = -1; // Reset mùa trồng
-                EnsureStateAnchor(d); // mốc bắt đầu tính khô
-                }
-                else if (d.tilemapState == TilemapState.Grass || d.tilemapState == TilemapState.Ground)
-                {
-                d.crop = CropType.None;
-                d.growthStage = 0;
-                d.watered = false;
-                d.plantedSeason = -1; // Reset mùa trồng
-                ResetStateAnchor(d);
-                }
-
-                SaveMap();
-                ApplyDetail(d);
-                return;
-            }
+            d.crop = CropType.None;
+            d.growthStage = 0;
+            d.watered = (state == TilemapState.WetSoil);
+            d.plantedSeason = -1; // Reset mùa trồng
+            EnsureStateAnchor(d); // mốc bắt đầu tính khô
         }
+        else if (d.tilemapState == TilemapState.Grass || d.tilemapState == TilemapState.Ground)
+        {
+            d.crop = CropType.None;
+            d.growthStage = 0;
+            d.watered = false;
+            d.plantedSeason = -1; // Reset mùa trồng
+            ResetStateAnchor(d);
+        }
+
+        SaveMap();
+        ApplyDetail(d);
     }
 
     public bool SetWatered(int x, int y, bool value = true)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
+        var d = EnsureTileExists(x, y);
+        
+        bool changed = false;
+
+        if (d.tilemapState == TilemapState.Planted)
         {
-            var d = list[i];
-            if (d.x == x && d.y == y)
-            {
-                bool changed = false;
-
-                if (d.tilemapState == TilemapState.Planted)
-                {
-                    if (d.watered != value) { d.watered = value; changed = true; }
-                }
-                else if (d.tilemapState == TilemapState.Soil && value)
-                {
-                    // Soil -> WetSoil và bắt đầu lại mốc khô
-                    d.tilemapState = TilemapState.WetSoil;
-                    d.watered = true;
-                    d.crop = CropType.None;
-                    d.growthStage = 0;
-                    d.plantedAt = (long)Math.Floor(NowGameSeconds()); // anchor
-                    changed = true;
-                }
-
-                if (changed)
-                {
-                    SaveMap();
-                    ApplyDetail(d);
-                }
-                return changed;
-            }
+            if (d.watered != value) { d.watered = value; changed = true; }
         }
-        return false;
+        else if (d.tilemapState == TilemapState.Soil && value)
+        {
+            // Soil -> WetSoil và bắt đầu lại mốc khô
+            d.tilemapState = TilemapState.WetSoil;
+            d.watered = true;
+            d.crop = CropType.None;
+            d.growthStage = 0;
+            d.plantedAt = (long)Math.Floor(NowGameSeconds()); // anchor
+            changed = true;
+        }
+
+        if (changed)
+        {
+            SaveMap();
+            ApplyDetail(d);
+        }
+        return changed;
     }
 
     public void SetPlanted(int x, int y, CropType cropType)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
-        {
-            var d = list[i];
-            if (d.x == x && d.y == y)
-            {
-                bool wasWet = (d.tilemapState == TilemapState.WetSoil) || d.watered;
+        var d = EnsureTileExists(x, y);
+        
+        bool wasWet = (d.tilemapState == TilemapState.WetSoil) || d.watered;
 
-                d.tilemapState = TilemapState.Planted;
-                d.crop = cropType;
-                d.plantedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); // LƯU Ý: dùng Unix thật cho tăng trưởng cây
-                d.growthStage = 0;
-                d.watered = wasWet;
+        d.tilemapState = TilemapState.Planted;
+        d.crop = cropType;
+        d.plantedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(); // LƯU Ý: dùng Unix thật cho tăng trưởng cây
+        d.growthStage = 0;
+        d.watered = wasWet;
 
-                // Lưu mùa khi trồng
-                if (seasonManager != null)
-                    d.plantedSeason = (int)seasonManager.GetCurrentSeason();
-                else
-                    d.plantedSeason = -1;
+        // Lưu mùa khi trồng
+        if (seasonManager != null)
+            d.plantedSeason = (int)seasonManager.GetCurrentSeason();
+        else
+            d.plantedSeason = -1;
 
-                SaveMap();
-                ApplyDetail(d);
-                return;
-            }
-        }
+        SaveMap();
+        ApplyDetail(d);
     }
 
     public void SetHarvested(int x, int y, TilemapState terrainAfter = TilemapState.WetSoil)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
-        {
-            var d = list[i];
-            if (d.x == x && d.y == y)
-            {
-                d.tilemapState = terrainAfter;
-                d.crop = CropType.None;
-                d.plantedAt = (terrainAfter == TilemapState.WetSoil || terrainAfter == TilemapState.Soil)
-                                ? (long)Math.Floor(NowGameSeconds())   // anchor cho chu kỳ khô
-                                : 0;
-                d.growthStage = 0;
-                d.watered = (terrainAfter == TilemapState.WetSoil);
-                d.plantedSeason = -1; // Reset mùa trồng
+        var d = EnsureTileExists(x, y);
+        
+        d.tilemapState = terrainAfter;
+        d.crop = CropType.None;
+        d.plantedAt = (terrainAfter == TilemapState.WetSoil || terrainAfter == TilemapState.Soil)
+                        ? (long)Math.Floor(NowGameSeconds())   // anchor cho chu kỳ khô
+                        : 0;
+        d.growthStage = 0;
+        d.watered = (terrainAfter == TilemapState.WetSoil);
+        d.plantedSeason = -1; // Reset mùa trồng
 
-                SaveMap();
-                ApplyDetail(d);
-                return;
-            }
-        }
+        SaveMap();
+        ApplyDetail(d);
     }
 
     public void SetGrowthStage(int x, int y, int stage)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
-        {
-            var d = list[i];
-            if (d.x == x && d.y == y)
-            {
-                d.growthStage = stage;
-                SaveMap();
-                ApplyDetail(d);
-                return;
-            }
-        }
+        var d = EnsureTileExists(x, y);
+        
+        d.growthStage = stage;
+        SaveMap();
+        ApplyDetail(d);
     }
 
     public bool IsPlanted(Vector3Int cell)
@@ -603,21 +638,14 @@ public class TileMapManager : MonoBehaviour {
 
     public bool TryHoe(Vector3Int cell)
     {
-        var list = LoadDataManager.userInGame.mapInGame.lstTilemapDetail;
-        for (int i = 0; i < list.Count; i++)
+        var d = EnsureTileExists(cell.x, cell.y);
+        
+        // Cho "cuốc" khi đang là Grass hoặc Ground và không có crop
+        if ((d.tilemapState == TilemapState.Grass || d.tilemapState == TilemapState.Ground) &&
+             d.crop == CropType.None)
         {
-            var d = list[i];
-            if (d.x == cell.x && d.y == cell.y)
-            {
-                // Cho “cuốc” khi đang là Grass hoặc Ground và không có crop
-                if ((d.tilemapState == TilemapState.Grass || d.tilemapState == TilemapState.Ground) &&
-                     d.crop == CropType.None)
-                {
-                    SetTerrainState(cell.x, cell.y, TilemapState.Soil);
-                    return true;
-                }
-                return false;
-            }
+            SetTerrainState(cell.x, cell.y, TilemapState.Soil);
+            return true;
         }
         return false;
     }
@@ -741,6 +769,107 @@ public class TileMapManager : MonoBehaviour {
     }
 
     /// <summary>
+    /// Khởi tạo mapping từ cell position đến tile index
+    /// Tìm index của mỗi tile trong SpringSummer list (list cơ sở) và lưu vào dictionary
+    /// </summary>
+    private void InitializeCellToTileIndexMapping()
+    {
+        if (tm_ForestTree == null) return;
+
+        cellToTileIndexMap.Clear();
+
+        BoundsInt bounds = tm_ForestTree.cellBounds;
+        // Mở rộng bounds một chút để đảm bảo không bỏ sót
+        bounds.min -= new Vector3Int(1, 1, 0);
+        bounds.max += new Vector3Int(1, 1, 0);
+
+        int mappedCount = 0;
+        int notFoundCount = 0;
+
+        for (int x = bounds.min.x; x < bounds.max.x; x++)
+        {
+            for (int y = bounds.min.y; y < bounds.max.y; y++)
+            {
+                var cell = new Vector3Int(x, y, 0);
+                TileBase currentTile = tm_ForestTree.GetTile(cell);
+
+                if (currentTile != null)
+                {
+                    // Tìm index của tile trong SpringSummer list (list cơ sở)
+                    // Nếu không tìm thấy trong SpringSummer, thử tìm trong các list mùa khác
+                    int tileIndex = -1;
+                    
+                    // Ưu tiên tìm trong SpringSummer trước
+                    for (int i = 0; i < forestTiles_SpringSummer.Count; i++)
+                    {
+                        if (forestTiles_SpringSummer[i] != null)
+                        {
+                            if (forestTiles_SpringSummer[i] == currentTile || 
+                                forestTiles_SpringSummer[i].name == currentTile.name)
+                            {
+                                tileIndex = i;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Nếu không tìm thấy trong SpringSummer, tìm trong Fall hoặc Winter
+                    // và map về index tương ứng trong SpringSummer (giả định cùng vị trí)
+                    if (tileIndex < 0)
+                    {
+                        // Tìm trong Fall
+                        for (int i = 0; i < forestTiles_Fall.Count; i++)
+                        {
+                            if (forestTiles_Fall[i] != null)
+                            {
+                                if (forestTiles_Fall[i] == currentTile || 
+                                    forestTiles_Fall[i].name == currentTile.name)
+                                {
+                                    tileIndex = i; // Giả định index giống nhau
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (tileIndex < 0)
+                    {
+                        // Tìm trong Winter
+                        for (int i = 0; i < forestTiles_Winter.Count; i++)
+                        {
+                            if (forestTiles_Winter[i] != null)
+                            {
+                                if (forestTiles_Winter[i] == currentTile || 
+                                    forestTiles_Winter[i].name == currentTile.name)
+                                {
+                                    tileIndex = i; // Giả định index giống nhau
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (tileIndex >= 0)
+                    {
+                        cellToTileIndexMap[cell] = tileIndex;
+                        mappedCount++;
+                    }
+                    else
+                    {
+                        notFoundCount++;
+                        if (notFoundCount <= 5)
+                        {
+                            Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho tile: {currentTile.name} tại cell ({x}, {y}) khi khởi tạo mapping");
+                        }
+                    }
+                }
+            }
+        }
+
+        Debug.Log($"[TileMapManager] Đã khởi tạo mapping: {mappedCount} cells được map, {notFoundCount} cells không tìm thấy index");
+    }
+
+    /// <summary>
     /// Áp dụng tiles cây cho mùa cụ thể
     /// </summary>
     private void ApplyForestTilesForSeason(Season season)
@@ -760,15 +889,78 @@ public class TileMapManager : MonoBehaviour {
 
         Debug.Log($"[TileMapManager] Bắt đầu đổi tiles cho mùa {season}. Số tiles target: {targetTiles.Count}");
 
-        // Duyệt qua tất cả các cell có tile trong Forest_Tree tilemap
+        // Nếu mapping chưa được khởi tạo, khởi tạo ngay
+        if (cellToTileIndexMap.Count == 0)
+        {
+            Debug.LogWarning("[TileMapManager] cellToTileIndexMap chưa được khởi tạo, đang khởi tạo...");
+            InitializeCellToTileIndexMapping();
+        }
+
         int swappedCount = 0;
         int notFoundCount = 0;
         int nullTileCount = 0;
+        int skippedCount = 0;
 
+        // Duyệt qua tất cả các cell đã được map
+        foreach (var kvp in cellToTileIndexMap)
+        {
+            var cell = kvp.Key;
+            int tileIndex = kvp.Value;
+            TileBase currentTile = tm_ForestTree.GetTile(cell);
+
+            // Chỉ xử lý nếu cell vẫn còn tile
+            if (currentTile != null)
+            {
+                if (tileIndex >= 0 && tileIndex < targetTiles.Count)
+                {
+                    TileBase targetTile = targetTiles[tileIndex];
+                    if (targetTile != null)
+                    {
+                        // Kiểm tra xem tile mới có khác tile cũ không
+                        // So sánh reference trước (nhanh nhất), nếu khác thì chắc chắn là khác
+                        // Nếu reference giống nhau, so sánh tên để chắc chắn
+                        bool isDifferent = (currentTile != targetTile);
+                        
+                        // Nếu reference khác nhau, chắc chắn là khác tile
+                        // Nếu reference giống nhau nhưng tên khác (không thể xảy ra trong Unity), vẫn coi là khác
+                        if (!isDifferent && currentTile.name != targetTile.name)
+                        {
+                            isDifferent = true;
+                        }
+                        
+                        if (isDifferent)
+                        {
+                            // Thay thế bằng tile của mùa mới
+                            tm_ForestTree.SetTile(cell, targetTile);
+                            swappedCount++;
+                        }
+                        else
+                        {
+                            skippedCount++;
+                        }
+                    }
+                    else
+                    {
+                        nullTileCount++;
+                        if (nullTileCount <= 3)
+                        {
+                            Debug.LogWarning($"[TileMapManager] Tile tại index {tileIndex} trong targetTiles là null cho mùa {season}");
+                        }
+                    }
+                }
+                else
+                {
+                    notFoundCount++;
+                    if (notFoundCount <= 3)
+                    {
+                        Debug.LogWarning($"[TileMapManager] Index {tileIndex} vượt quá phạm vi targetTiles (count: {targetTiles.Count})");
+                    }
+                }
+            }
+        }
+
+        // Cũng duyệt qua bounds để tìm các cell mới có thể đã được thêm vào
         BoundsInt bounds = tm_ForestTree.cellBounds;
-        Debug.Log($"[TileMapManager] Forest_Tree bounds: {bounds}");
-
-        // Mở rộng bounds một chút để đảm bảo không bỏ sót
         bounds.min -= new Vector3Int(1, 1, 0);
         bounds.max += new Vector3Int(1, 1, 0);
 
@@ -777,45 +969,30 @@ public class TileMapManager : MonoBehaviour {
             for (int y = bounds.min.y; y < bounds.max.y; y++)
             {
                 var cell = new Vector3Int(x, y, 0);
-                TileBase currentTile = tm_ForestTree.GetTile(cell);
-
-                if (currentTile != null)
+                
+                // Nếu cell chưa được map, thử tìm index và map nó
+                if (!cellToTileIndexMap.ContainsKey(cell))
                 {
-                    // Tìm index của tile hiện tại
-                    int tileIndex = FindTileIndex(currentTile);
-                    
-                    if (tileIndex >= 0)
+                    TileBase currentTile = tm_ForestTree.GetTile(cell);
+                    if (currentTile != null)
                     {
-                        if (tileIndex < targetTiles.Count && targetTiles[tileIndex] != null)
+                        int tileIndex = FindTileIndex(currentTile);
+                        if (tileIndex >= 0)
                         {
-                            // Kiểm tra xem tile mới có khác tile cũ không
-                            if (currentTile != targetTiles[tileIndex])
+                            cellToTileIndexMap[cell] = tileIndex;
+                            // Áp dụng tile mới ngay
+                            if (tileIndex < targetTiles.Count && targetTiles[tileIndex] != null)
                             {
-                                // Thay thế bằng tile của mùa mới
                                 tm_ForestTree.SetTile(cell, targetTiles[tileIndex]);
                                 swappedCount++;
                             }
-                        }
-                        else
-                        {
-                            nullTileCount++;
-                            Debug.LogWarning($"[TileMapManager] Tile tại index {tileIndex} trong targetTiles là null hoặc vượt quá phạm vi");
-                        }
-                    }
-                    else
-                    {
-                        notFoundCount++;
-                        // Debug log chi tiết cho vài tiles đầu tiên
-                        if (notFoundCount <= 3)
-                        {
-                            Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho tile: {currentTile.name} tại cell ({x}, {y})");
                         }
                     }
                 }
             }
         }
 
-        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} tiles cây cho mùa {season}. Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
+        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} tiles cây cho mùa {season}. Bỏ qua (đã đúng): {skippedCount}, Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
     }
 
     /// <summary>
