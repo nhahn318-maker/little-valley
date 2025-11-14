@@ -149,6 +149,8 @@ public class BuildingPlacer : MonoBehaviour {
         if (BuildingMapService.I != null)
             BuildingMapService.I.MarkOccupied(_footprint, origin, true); // ★ dùng footprint
 
+        BuildingPersistence.Instance?.SaveBuilding(inst);
+
         Toast($"Đã xây {_def.displayName}!");
         CancelPlace();
     }
