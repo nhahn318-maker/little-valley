@@ -22,9 +22,18 @@ public class PlayerMovement : MonoBehaviour {
     private bool isMovingToMouse = false;
 
     public Vector2 LastMoveDirection => lastMoveDirection;
+    private float inputLockedUntil = 0f;
 
     void Update()
     {
+        if (Time.unscaledTime < inputLockedUntil)
+        {
+            input = Vector2.zero;
+            rb.velocity = Vector2.zero;
+            HandleAnimation();
+            return;
+        }
+
         if (IsUIPanelOpen())
         {
             // Khi UI đang mở thì chặn toàn bộ input
@@ -142,5 +151,13 @@ public class PlayerMovement : MonoBehaviour {
         anim.SetFloat("MoveMagnitude", input.magnitude);
         anim.SetFloat("LastMoveX", lastMoveDirection.x);
         anim.SetFloat("LastMoveY", lastMoveDirection.y);
+    }
+
+    public void LockInput(float duration)
+    {
+        inputLockedUntil = Mathf.Max(inputLockedUntil, Time.unscaledTime + duration);
+        input = Vector2.zero;
+        rb.velocity = Vector2.zero;
+        isMovingToMouse = false;
     }
 }

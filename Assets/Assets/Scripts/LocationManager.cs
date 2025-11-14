@@ -7,9 +7,22 @@ public class LocationManager : MonoBehaviour {
     public Loc[] locations;  // ví dụ: [("Outside", Map_Outside), ("Inside", Map_Inside)]
     public string currentId = "Outside";
 
-    public void SetActive(string id)
+    public void SetActive(string id, params string[] alsoKeepActiveIds)
     {
-        foreach (var l in locations) l.root.SetActive(l.id == id);
+        bool HasExtra(string checkId)
+        {
+            if (alsoKeepActiveIds == null) return false;
+            for (int i = 0; i < alsoKeepActiveIds.Length; i++)
+                if (!string.IsNullOrEmpty(alsoKeepActiveIds[i]) && alsoKeepActiveIds[i] == checkId)
+                    return true;
+            return false;
+        }
+
+        foreach (var l in locations)
+        {
+            bool shouldBeActive = l.id == id || HasExtra(l.id);
+            l.root.SetActive(shouldBeActive);
+        }
         currentId = id;
     }
 
