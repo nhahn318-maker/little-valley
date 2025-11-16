@@ -74197,6 +74197,7 @@ Transform:
   - {fileID: 545109867}
   - {fileID: 792609259}
   - {fileID: 528225623}
+  - {fileID: 1260096104}
   m_Father: {fileID: 2109740227}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!156049354 &766045899
@@ -74233,6 +74234,87 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3ff1a98f78064b2449da627430a0033e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!1001 &784531719
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1260096104}
+    m_Modifications:
+    - target: {fileID: 1879862407474708149, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: roamArea
+      value: 
+      objectReference: {fileID: 1218735285}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2.0200005
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.010975985
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5880108259154930220, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_Name
+      value: Chicken
+      objectReference: {fileID: 0}
+    - target: {fileID: 5880108259154930220, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+--- !u!4 &784531720 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3059992711108935652, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+  m_PrefabInstance: {fileID: 784531719}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &784531721 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1879862407474708149, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+  m_PrefabInstance: {fileID: 784531719}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19cf1ea7e1bf86946a42fe9e0e037a05, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1 &788909227
@@ -116439,6 +116521,54 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   wallet: {fileID: 1229209950}
   databaseManager: {fileID: 445573483}
+--- !u!1 &1260096103
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1260096104}
+  - component: {fileID: 1260096105}
+  m_Layer: 0
+  m_Name: ChickenSlot_02
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1260096104
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1260096103}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 784531720}
+  m_Father: {fileID: 766045898}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1260096105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1260096103}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8766181f60b18114fbbddc2c08d27cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  slotId: chicken_slot_02
+  chicken: {fileID: 784531721}
+  unlockedByDefault: 0
 --- !u!1 &1265270288
 GameObject:
   m_ObjectHideFlags: 0
@@ -144738,7 +144868,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1852400300}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2021735010}
+        m_TargetAssemblyTypeName: ChickenShopUI, Assembly-CSharp
+        m_MethodName: Close
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1852400300
 MonoBehaviour:
   m_ObjectHideFlags: 0

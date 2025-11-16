@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   chickens:
   - {fileID: 11400000, guid: ab9758237943e1d49b9d1b25e9d6eea0, type: 2}
+  - {fileID: 11400000, guid: 385524eedc925134aa256208c0b357c4, type: 2}
