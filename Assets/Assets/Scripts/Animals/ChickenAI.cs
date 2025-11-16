@@ -20,6 +20,8 @@ public class ChickenAI : MonoBehaviour
     [SerializeField] private float flipThreshold = 0.05f;
     [SerializeField] private bool rotateDownRightToFaceRight = false;
     [SerializeField] private float rotateThreshold = 0.05f;
+    [Range(0f, 1f)]
+    [SerializeField] private float shallowSlopeRatio = 0.5f;
 
     private Vector2 _currentDir = Vector2.zero;
     private float _stateTimer;
@@ -176,9 +178,11 @@ public class ChickenAI : MonoBehaviour
 
         bool downRight = velocity.x > rotateThreshold && velocity.y < -rotateThreshold;
         bool upLeft = velocity.x < -rotateThreshold && velocity.y > rotateThreshold;
-        bool pureRight = velocity.x > rotateThreshold && Mathf.Abs(velocity.y) <= 0.01f;
+        bool upLeftShallow = velocity.x < -rotateThreshold && velocity.y > 0f && velocity.y <= Mathf.Abs(velocity.x) * shallowSlopeRatio;
+        bool rightish = velocity.x > rotateThreshold && Mathf.Abs(velocity.y) <= rotateThreshold;
+        bool upRightShallow = velocity.x > rotateThreshold && velocity.y > 0f && velocity.y <= Mathf.Abs(velocity.x) * shallowSlopeRatio;
 
-        if (downRight || upLeft || pureRight)
+        if (downRight || upLeft || upLeftShallow || rightish || upRightShallow)
             visualRoot.localRotation = Quaternion.Euler(0f, 180f, 0f);
         else
             visualRoot.localRotation = _baseVisualRotation;

@@ -12,6 +12,7 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private GameObject shopPanel;
     [SerializeField] private GameObject shopCropPanel;
     [SerializeField] private GameObject shopBuildingPanel;
+    [SerializeField] private GameObject shopAnimalPanel;
 
     private Vector2 input;
     private Vector2 lastMoveDirection;
@@ -61,7 +62,8 @@ public class PlayerMovement : MonoBehaviour {
         return (inventoryBackground != null && inventoryBackground.activeSelf) ||
                (shopPanel != null && shopPanel.activeSelf) ||
                (shopCropPanel != null && shopCropPanel.activeSelf) ||
-               (shopBuildingPanel != null && shopBuildingPanel.activeSelf);
+               (shopBuildingPanel != null && shopBuildingPanel.activeSelf) ||
+               (shopAnimalPanel != null && shopAnimalPanel.activeSelf);
     }
 
     private void HandleMouseInput()

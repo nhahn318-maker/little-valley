@@ -201,11 +201,7 @@ public class WeatherManager : MonoBehaviour {
                 bool withinWindow = IsWithinWindow(h, startHour, endHour);
                 bool shouldRainNow = _shouldRainToday && withinWindow;
                 
-                // Debug log để kiểm tra
-                if (Time.frameCount % 300 == 0) // Log mỗi 5 giây (60fps * 5)
-                {
-                    Debug.Log($"[WeatherManager] Giờ: {h:F1}h, Mùa: {_cachedSeason}, Cho phép mưa: {IsRainAllowedInCurrentSeason()}, Hôm nay mưa: {_shouldRainToday}, Trong khung giờ: {withinWindow}, Nên mưa: {shouldRainNow}");
-                }
+            
 
                 // Khi trạng thái chuyển từ tạnh → mưa: tăng emission và "tưới toàn bản đồ" một lần
                 if (shouldRainNow != _isRainingNow)
