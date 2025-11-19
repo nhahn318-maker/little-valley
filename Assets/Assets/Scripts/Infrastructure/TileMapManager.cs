@@ -38,6 +38,7 @@ public class TileMapManager : MonoBehaviour {
     [SerializeField] private List<TileBase> lstTb_Strawberry;   // NEW
     [SerializeField] private List<TileBase> lstTb_Grapes;
     [SerializeField] private List<TileBase> lstTb_Pumpkin;
+    [SerializeField] private List<TileBase> lstTb_Grain;       // Lúa - thức ăn cho gà
 
     [Header("Forest Tree Tiles by Season")]
     [Tooltip("Tiles cây cho mùa xuân và hạ (chung màu, theo thứ tự, phải khớp với tiles trong Forest tilemap)")]
@@ -619,6 +620,7 @@ public class TileMapManager : MonoBehaviour {
             case CropType.Strawberry: return lstTb_Strawberry;
             case CropType.Grapes: return lstTb_Grapes;
             case CropType.Pumpkin: return lstTb_Pumpkin;
+            case CropType.Grain: return lstTb_Grain;
             default: return null;
         }
     }
@@ -718,6 +720,9 @@ public class TileMapManager : MonoBehaviour {
             
             case CropType.Pumpkin:
                 return season == Season.Fall;
+            
+            case CropType.Grain:
+                return season == Season.Spring || season == Season.Summer || season == Season.Fall; // Lúa trồng được 3 mùa
             
             default:
                 return true; // Mặc định cho phép tất cả

@@ -27,6 +27,7 @@ public class PlayerFarmController : MonoBehaviour {
     [SerializeField] private ItemData strawberryData;         // NEW optional
     [SerializeField] private ItemData grapesData;
     [SerializeField] private ItemData pumpkinData;
+    [SerializeField] private ItemData grainData;            // Lúa - thức ăn cho gà
 
     [Header("Grow Config (seconds per stage)")]
     [SerializeField] private float beetrootSecondsPerStage = 20f;
@@ -36,6 +37,7 @@ public class PlayerFarmController : MonoBehaviour {
     [SerializeField] private float strawberrySecondsPerStage = 22f; // tuỳ chỉnh
     [SerializeField] private float grapesSecondsPerStage = 22f;
     [SerializeField] private float pumpkinSecondsPerStage = 25f;
+    [SerializeField] private float grainSecondsPerStage = 20f;      // Lúa - thời gian phát triển
 
     [Header("Player")]
     [SerializeField] private Player player;
@@ -207,6 +209,7 @@ public class PlayerFarmController : MonoBehaviour {
                     case CropType.Strawberry: data = strawberryData ?? GetItemDataByName("Strawberry"); break;
                     case CropType.Grapes: data = grapesData ?? GetItemDataByName("Grapes"); break;
                     case CropType.Pumpkin: data = pumpkinData ?? GetItemDataByName("Pumpkin"); break;
+                    case CropType.Grain: data = grainData ?? GetItemDataByName("Grain"); break;
                 }
                 if (data != null) player.inventory.AddByData(data);
             }
@@ -343,6 +346,7 @@ public class PlayerFarmController : MonoBehaviour {
         if (cur.itemName == "Strawberry_Seeds") { cropType = CropType.Strawberry; seedName = cur.itemName; return true; }
         if (cur.itemName == "Grapes_Seeds") { cropType = CropType.Grapes; seedName = cur.itemName; return true; }
         if (cur.itemName == "Pumpkin_Seeds") { cropType = CropType.Pumpkin; seedName = cur.itemName; return true; }
+        if (cur.itemName == "Grain_Seeds") { cropType = CropType.Grain; seedName = cur.itemName; return true; }
         return false;
     }
 
@@ -383,6 +387,7 @@ public class PlayerFarmController : MonoBehaviour {
             case CropType.Strawberry: return strawberrySecondsPerStage;
             case CropType.Grapes: return grapesSecondsPerStage;
             case CropType.Pumpkin: return pumpkinSecondsPerStage;
+            case CropType.Grain: return grainSecondsPerStage;
             default: return 0f;
         }
     }
@@ -453,6 +458,9 @@ public class PlayerFarmController : MonoBehaviour {
             
             case CropType.Pumpkin:
                 return currentSeason == Season.Fall;
+            
+            case CropType.Grain:
+                return currentSeason == Season.Spring || currentSeason == Season.Summer || currentSeason == Season.Fall; // Lúa trồng được 3 mùa
             
             default:
                 return true; // Mặc định cho phép tất cả

@@ -6,7 +6,7 @@ using UnityEngine;
 
 
 public enum TilemapState { Ground, Grass, Soil, WetSoil, Planted }
-public enum CropType { None = 0, Beetroot = 1, Cabbage = 2, Tomato = 3, Watermelon = 4, Strawberry = 5, Grapes = 6, Pumpkin = 7 }
+public enum CropType { None = 0, Beetroot = 1, Cabbage = 2, Tomato = 3, Watermelon = 4, Strawberry = 5, Grapes = 6, Pumpkin = 7, Grain = 8 }
 
 public class TilemapDetail
 {

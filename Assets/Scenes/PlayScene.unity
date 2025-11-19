@@ -26459,6 +26459,8 @@ MonoBehaviour:
   spawner: {fileID: 766045901}
   unlockStorage: {fileID: 766045900}
   wallet: {fileID: 1229209950}
+  player: {fileID: 1229209947}
+  itemManager: {fileID: 973275640}
 --- !u!1 &164428503
 GameObject:
   m_ObjectHideFlags: 0
@@ -91532,6 +91534,8 @@ MonoBehaviour:
   - {fileID: 293995529060138504, guid: d679fd8fd8de5104095fced076e275a0, type: 3}
   - {fileID: 293995529060138504, guid: 8d416dc8f53ccb44fb069e009d706285, type: 3}
   - {fileID: 5795808103941523881, guid: ad3c52f4fb2988d41932a4937b0237a3, type: 3}
+  - {fileID: 5795808103941523881, guid: dce887b4396342e47bf0a9df1fbc425d, type: 3}
+  - {fileID: 293995529060138504, guid: 10c2c7bd2381b0b498642ab61b30cf65, type: 3}
 --- !u!114 &973275641
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -116395,6 +116399,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 39d13333f67fdec4492d9abf5d26e95d, type: 2}
   - {fileID: 11400000, guid: 938c7803c6a1a5843bd5eca659dc6f87, type: 2}
   - {fileID: 11400000, guid: aa15a9dc55957974dad08643b5f1b040, type: 2}
+  - {fileID: 11400000, guid: ea547b561c747194cb14bb8fa14d20fc, type: 2}
   beetrootData: {fileID: 11400000, guid: 89ac4b216fa2fea4586f4cc2361e019d, type: 2}
   cabbageData: {fileID: 11400000, guid: 80cd3b74c7d44464eaa6d1df98e6e1d4, type: 2}
   tomatoData: {fileID: 11400000, guid: 8253128ab88c50a449987e5e94b7f35b, type: 2}
@@ -116402,6 +116407,7 @@ MonoBehaviour:
   strawberryData: {fileID: 11400000, guid: b1e2bc9eca1cd9641aa0c8001b216472, type: 2}
   grapesData: {fileID: 11400000, guid: 6d7abd3915ecb2a44abb77a13882d796, type: 2}
   pumpkinData: {fileID: 11400000, guid: 60afe87e622b6c64a9b8e9fd52a321f2, type: 2}
+  grainData: {fileID: 11400000, guid: 32b79df4c39956f4c81587596a40a0db, type: 2}
   beetrootSecondsPerStage: 3
   cabbageSecondsPerStage: 2
   tomatoSecondsPerStage: 3
@@ -116409,6 +116415,7 @@ MonoBehaviour:
   strawberrySecondsPerStage: 3
   grapesSecondsPerStage: 3
   pumpkinSecondsPerStage: 3
+  grainSecondsPerStage: 2
   player: {fileID: 1229209947}
 --- !u!114 &1229209947
 MonoBehaviour:
@@ -147008,6 +147015,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c6bee46eb8063474186596dff1049717, type: 2}
   - {fileID: 11400000, guid: 85d23e5db1799d14689e1c0479cb86d6, type: 2}
   - {fileID: 11400000, guid: f67cdba5cc8da7e46b74b83e3bcd8ad4, type: 2}
+  lstTb_Grain:
+  - {fileID: 11400000, guid: 1bcf1010ec27df1448b2668dcf15bea8, type: 2}
+  - {fileID: 11400000, guid: c92c59163e842b64cb220df9817ed5c6, type: 2}
+  - {fileID: 11400000, guid: 918e82553e4e3d140840b3bd00e4b3f5, type: 2}
+  - {fileID: 11400000, guid: 88d9052455c29ab4590814ea2a8f4847, type: 2}
+  - {fileID: 11400000, guid: af6fd66304888a44b90d37fc1d379475, type: 2}
+  - {fileID: 11400000, guid: 8d55d762e5badf14eb48c3ceb034ac5d, type: 2}
   forestTiles_SpringSummer:
   - {fileID: 11400000, guid: 122b0be20f79e8e48b838ce0c227a021, type: 2}
   forestTiles_Fall:
@@ -147505,9 +147519,25 @@ PrefabInstance:
       propertyPath: m_Name
       value: Chicken
       objectReference: {fileID: 0}
-    - target: {fileID: 5880108259154930220, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
-      propertyPath: m_IsActive
-      value: 0
+    - target: {fileID: 6517895615097483462, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 1229209947}
+    - target: {fileID: 6517895615097483462, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: heartDuration
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6517895615097483462, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: seasonManager
+      value: 
+      objectReference: {fileID: 2068165497}
+    - target: {fileID: 6517895615097483462, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: dayNightManager
+      value: 
+      objectReference: {fileID: 444548918}
+    - target: {fileID: 6517895615097483462, guid: cbe5cfd210e792542b6be34fdc7aba77, type: 3}
+      propertyPath: messageDuration
+      value: 1.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
