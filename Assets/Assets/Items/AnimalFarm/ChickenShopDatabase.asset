@@ -15,5 +15,8 @@ MonoBehaviour:
   chickens:
   - {fileID: 11400000, guid: ab9758237943e1d49b9d1b25e9d6eea0, type: 2}
   - {fileID: 11400000, guid: 385524eedc925134aa256208c0b357c4, type: 2}
+  - {fileID: 11400000, guid: c6b9aed13e9666449bb40566cc0ded1a, type: 2}
+  - {fileID: 11400000, guid: ed1de9f60fe725d4ea1a5a2126ba2921, type: 2}
+  - {fileID: 11400000, guid: d39710fa7c71bfe40a54189062718776, type: 2}
   items:
   - {fileID: 11400000, guid: 32b79df4c39956f4c81587596a40a0db, type: 2}
