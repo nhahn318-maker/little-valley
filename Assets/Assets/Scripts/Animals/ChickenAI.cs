@@ -129,8 +129,22 @@ public class ChickenAI : MonoBehaviour
         if (!visualRoot) return;
 
         var scale = visualRoot.localScale;
+        scale.x = Mathf.Abs(_baseVisualScale.x);
+        scale.y = Mathf.Abs(_baseVisualScale.y);
 
-        if (flipHorizontallyWhenMovingRight && Mathf.Abs(velocity.x) > flipThreshold)
+        // Xử lý trường hợp di chuyển x âm và y dương (trái + lên) -> dùng ChickenMoveUp và flip X
+        // BlendTree sẽ tự động chọn animation "ChickenMoveUp" khi MoveY > 0
+        // Đặt điều kiện này trước để có priority cao hơn
+        if (velocity.x < -flipThreshold && velocity.y > flipThreshold)
+        {
+            scale.x = -Mathf.Abs(_baseVisualScale.x); // Flip theo chiều X để hiển thị đúng hướng
+            if (_lastFlipXSign != -1)
+            {
+                Debug.Log($"{name}: Flip X -> -1 (up-left, using ChickenMoveUp)", this);
+                _lastFlipXSign = -1;
+            }
+        }
+        else if (flipHorizontallyWhenMovingRight && Mathf.Abs(velocity.x) > flipThreshold)
         {
             float direction = Mathf.Sign(velocity.x);
             scale.x = Mathf.Abs(_baseVisualScale.x) * direction;
@@ -141,8 +155,7 @@ public class ChickenAI : MonoBehaviour
                 _lastFlipXSign = sign;
             }
         }
-
-        if (flipVerticallyWhenMovingDown && velocity.y < -flipThreshold)
+        else if (flipVerticallyWhenMovingDown && velocity.y < -flipThreshold)
         {
             if (velocity.x > flipThreshold)
             {
@@ -161,6 +174,14 @@ public class ChickenAI : MonoBehaviour
                     Debug.Log($"{name}: Flip Y -> +1 (down-left)", this);
                     _lastFlipYSign = 1;
                 }
+            }
+        }
+        else
+        {
+            // Reset về giá trị gốc nếu không có điều kiện nào thỏa mãn
+            if (_lastFlipYSign != 0)
+            {
+                _lastFlipYSign = 0;
             }
         }
 
