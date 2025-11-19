@@ -15,7 +15,8 @@ public class ChickenEggSpawner : MonoBehaviour
 
     [Header("Egg Settings")]
     [SerializeField] private string eggItemName = "Egg";
-    [SerializeField] private Transform[] spawnPoints;
+    [SerializeField] [Tooltip("GameObject chứa vùng spawn trứng. Nếu có children Transform sẽ dùng chúng làm spawn points, nếu không sẽ spawn quanh transform của nó.")]
+    private GameObject eggSpawnLocation;
     [SerializeField] [Tooltip("Nếu không đủ spawn point sẽ cộng offset ngẫu nhiên trong bán kính này quanh transform.")]
     private float randomRadius = 0.5f;
     [SerializeField] [Tooltip("Sinh trứng ngay khi load scene nếu chưa sinh trong ngày hiện tại.")]
@@ -88,15 +89,28 @@ public class ChickenEggSpawner : MonoBehaviour
 
     private Vector3 GetSpawnPosition(int index)
     {
-        if (spawnPoints != null && spawnPoints.Length > 0)
+        // Ưu tiên dùng eggSpawnLocation nếu có
+        if (eggSpawnLocation != null)
         {
-            Transform point = spawnPoints[index % spawnPoints.Length];
-            if (point != null)
+            Transform spawnLocationTransform = eggSpawnLocation.transform;
+            
+            // Kiểm tra xem có children Transform không
+            if (spawnLocationTransform.childCount > 0)
             {
-                return point.position + (Vector3)(Random.insideUnitCircle * randomRadius);
+                // Dùng children làm spawn points
+                int childIndex = index % spawnLocationTransform.childCount;
+                Transform child = spawnLocationTransform.GetChild(childIndex);
+                if (child != null)
+                {
+                    return child.position + (Vector3)(Random.insideUnitCircle * randomRadius);
+                }
             }
+            
+            // Nếu không có children, spawn quanh transform của eggSpawnLocation
+            return spawnLocationTransform.position + (Vector3)(Random.insideUnitCircle * randomRadius);
         }
 
+        // Fallback về transform của script nếu không có eggSpawnLocation
         return transform.position + (Vector3)(Random.insideUnitCircle * randomRadius);
     }
 
@@ -139,16 +153,33 @@ public class ChickenEggSpawner : MonoBehaviour
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.yellow;
-        if (spawnPoints != null && spawnPoints.Length > 0)
+        
+        // Vẽ gizmo cho eggSpawnLocation nếu có
+        if (eggSpawnLocation != null)
         {
-            foreach (var point in spawnPoints)
+            Transform spawnLocationTransform = eggSpawnLocation.transform;
+            
+            if (spawnLocationTransform.childCount > 0)
             {
-                if (point == null) continue;
-                Gizmos.DrawWireSphere(point.position, randomRadius);
+                // Vẽ cho từng child
+                for (int i = 0; i < spawnLocationTransform.childCount; i++)
+                {
+                    Transform child = spawnLocationTransform.GetChild(i);
+                    if (child != null)
+                    {
+                        Gizmos.DrawWireSphere(child.position, randomRadius);
+                    }
+                }
+            }
+            else
+            {
+                // Vẽ quanh transform của eggSpawnLocation
+                Gizmos.DrawWireSphere(spawnLocationTransform.position, randomRadius);
             }
         }
         else
         {
+            // Fallback về transform của script nếu không có eggSpawnLocation
             Gizmos.DrawWireSphere(transform.position, randomRadius);
         }
     }
