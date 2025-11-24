@@ -39729,7 +39729,7 @@ GameObject:
   - component: {fileID: 238523138}
   - component: {fileID: 238523139}
   m_Layer: 5
-  m_Name: Chest
+  m_Name: ChestPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -83690,7 +83690,7 @@ GameObject:
   - component: {fileID: 894442257}
   - component: {fileID: 894442258}
   m_Layer: 5
-  m_Name: Inventory
+  m_Name: InventoryPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -121366,6 +121366,7 @@ MonoBehaviour:
   shopCropPanel: {fileID: 1292773742}
   shopBuildingPanel: {fileID: 1321732066}
   shopAnimalPanel: {fileID: 2021735005}
+  chestPanel: {fileID: 822162237}
   toolbarUIRoot: {fileID: 1179072895}
 --- !u!50 &1229209944
 Rigidbody2D:
