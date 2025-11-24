@@ -8,7 +8,7 @@ public class PlayerChestInteractor : MonoBehaviour
     [SerializeField] private float interactDistance = 1.5f;
     [SerializeField] private LayerMask chestLayerMask;
     [SerializeField] private string chestTag = "Chest";
-    [SerializeField] private bool requireEmptyHands = true;
+    [SerializeField] private bool requireEmptyHands = false;
 
     private void Awake()
     {

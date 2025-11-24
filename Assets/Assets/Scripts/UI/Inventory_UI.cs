@@ -16,6 +16,16 @@ public class Inventory_UI : MonoBehaviour {
             slots = inventoryPanel.GetComponentsInChildren<Slot_UI>(true).ToList();
         }
         if (player == null) player = FindObjectOfType<Player>();
+        
+        // Đánh dấu tất cả slot thuộc player inventory
+        foreach (var slot in slots)
+        {
+            if (slot != null)
+            {
+                slot.SetSlotType(Slot_UI.SlotType.Player);
+                slot.SetReadOnly(false);
+            }
+        }
     }
 
     private void OnEnable()

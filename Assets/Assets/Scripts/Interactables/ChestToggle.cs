@@ -5,6 +5,8 @@ public class ChestToggle : MonoBehaviour
     [Header("Chest Sprites")]
     [SerializeField] private GameObject closedVisual;
     [SerializeField] private GameObject openVisual;
+    [Header("Inventory")]
+    [SerializeField] private ChestInventory chestInventory;
 
     [Header("Interaction")]
     [SerializeField] private float interactDistance = 1.5f;
@@ -24,9 +26,7 @@ public class ChestToggle : MonoBehaviour
     {
         if (!IsPlayerCloseEnough()) return;
 
-        if (TryGetFarmController(out var farm) && !farm.IsHandsEmpty())
-            return;
-
+        // Bỏ yêu cầu tay không - có thể mở chest khi cầm bất kỳ item nào
         ToggleState();
     }
 
@@ -34,6 +34,11 @@ public class ChestToggle : MonoBehaviour
     {
         isOpen = !isOpen;
         SetState(isOpen);
+
+        if (isOpen)
+            ChestInventoryUIController.Instance?.Open(chestInventory);
+        else
+            ChestInventoryUIController.Instance?.Close();
     }
 
     private void SetState(bool open)
