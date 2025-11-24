@@ -10,13 +10,18 @@ public class ChickenShopUI : MonoBehaviour
     [SerializeField] private PlayerMovement playerMovement;
 
     private readonly List<ChickenShopRowUI> chickenRows = new List<ChickenShopRowUI>();
+    private readonly List<ChickenShopRowUI> cowRows = new List<ChickenShopRowUI>();
     private readonly List<ChickenShopRowUI> itemRows = new List<ChickenShopRowUI>();
     private Action<ChickenShopItem> onBuyChicken;
+    private Action<CowShopItem> onBuyCow;
     private Action<ItemData> onBuyItem;
     private Func<ChickenShopItem, bool> canAffordChicken;
+    private Func<CowShopItem, bool> canAffordCow;
     private Func<ItemData, bool> canAffordItem;
-    private Func<ChickenShopItem, bool> isOwned;
+    private Func<ChickenShopItem, bool> isOwnedChicken;
+    private Func<CowShopItem, bool> isOwnedCow;
     private List<ChickenShopItem> chickenItems;
+    private List<CowShopItem> cowItems;
     private List<ItemData> shopItems;
 
     public void Setup(List<ChickenShopItem> chickens,
@@ -27,12 +32,31 @@ public class ChickenShopUI : MonoBehaviour
                       Func<ChickenShopItem, bool> affordChickenChecker,
                       Func<ItemData, bool> affordItemChecker)
     {
+        Setup(chickens, new List<CowShopItem>(), items, buyChickenCallback, null, buyItemCallback, ownedChecker, null, affordChickenChecker, null, affordItemChecker);
+    }
+
+    public void Setup(List<ChickenShopItem> chickens,
+                      List<CowShopItem> cows,
+                      List<ItemData> items,
+                      Action<ChickenShopItem> buyChickenCallback,
+                      Action<CowShopItem> buyCowCallback,
+                      Action<ItemData> buyItemCallback,
+                      Func<ChickenShopItem, bool> ownedChickenChecker,
+                      Func<CowShopItem, bool> ownedCowChecker,
+                      Func<ChickenShopItem, bool> affordChickenChecker,
+                      Func<CowShopItem, bool> affordCowChecker,
+                      Func<ItemData, bool> affordItemChecker)
+    {
         chickenItems = chickens;
+        cowItems = cows;
         shopItems = items;
         onBuyChicken = buyChickenCallback;
+        onBuyCow = buyCowCallback;
         onBuyItem = buyItemCallback;
-        isOwned = ownedChecker;
+        isOwnedChicken = ownedChickenChecker;
+        isOwnedCow = ownedCowChecker;
         canAffordChicken = affordChickenChecker;
+        canAffordCow = affordCowChecker;
         canAffordItem = affordItemChecker;
         BuildList();
     }
@@ -54,6 +78,7 @@ public class ChickenShopUI : MonoBehaviour
         foreach (Transform child in listParent)
             Destroy(child.gameObject);
         chickenRows.Clear();
+        cowRows.Clear();
         itemRows.Clear();
 
         // Build chicken rows
@@ -68,6 +93,29 @@ public class ChickenShopUI : MonoBehaviour
                 {
                     row.Bind(item, () => onBuyChicken?.Invoke(item));
                     chickenRows.Add(row);
+                }
+            }
+        }
+
+        // Build cow rows (tạo temporary ChickenShopItem để bind)
+        if (cowItems != null)
+        {
+            foreach (var cowItem in cowItems)
+            {
+                if (!cowItem) continue;
+                var go = Instantiate(rowPrefab, listParent);
+                var row = go.GetComponent<ChickenShopRowUI>();
+                if (row != null)
+                {
+                    // Tạo temporary ChickenShopItem để bind (chỉ dùng cho display)
+                    var tempItem = ScriptableObject.CreateInstance<ChickenShopItem>();
+                    tempItem.displayName = cowItem.displayName;
+                    tempItem.icon = cowItem.icon;
+                    tempItem.price = cowItem.price;
+                    tempItem.slotId = cowItem.slotId;
+
+                    row.Bind(tempItem, () => onBuyCow?.Invoke(cowItem));
+                    cowRows.Add(row);
                 }
             }
         }
@@ -103,9 +151,26 @@ public class ChickenShopUI : MonoBehaviour
         // Refresh chicken rows
         foreach (var row in chickenRows)
         {
-            bool owned = isOwned?.Invoke(row.Item) ?? false;
+            bool owned = isOwnedChicken?.Invoke(row.Item) ?? false;
             bool afford = canAffordChicken?.Invoke(row.Item) ?? true;
             row.UpdateState(owned, afford);
+        }
+
+        // Refresh cow rows
+        if (cowItems != null)
+        {
+            int cowIndex = 0;
+            foreach (var row in cowRows)
+            {
+                if (cowIndex < cowItems.Count)
+                {
+                    var cowItem = cowItems[cowIndex];
+                    bool owned = isOwnedCow?.Invoke(cowItem) ?? false;
+                    bool afford = canAffordCow?.Invoke(cowItem) ?? true;
+                    row.UpdateState(owned, afford);
+                }
+                cowIndex++;
+            }
         }
 
         // Refresh item rows (không có owned state, chỉ check afford)

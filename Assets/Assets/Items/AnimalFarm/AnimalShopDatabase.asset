@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 747b9bedc0ad72f43b158574c73917e0, type: 3}
-  m_Name: ChickenShopDatabase
+  m_Name: AnimalShopDatabase
   m_EditorClassIdentifier: 
   chickens:
   - {fileID: 11400000, guid: ab9758237943e1d49b9d1b25e9d6eea0, type: 2}
@@ -18,5 +18,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c6b9aed13e9666449bb40566cc0ded1a, type: 2}
   - {fileID: 11400000, guid: ed1de9f60fe725d4ea1a5a2126ba2921, type: 2}
   - {fileID: 11400000, guid: d39710fa7c71bfe40a54189062718776, type: 2}
+  cows:
+  - {fileID: 11400000, guid: 4e7993a2c3face84abe13533a8f3a360, type: 2}
+  - {fileID: 11400000, guid: 8c8e8acec7ab4c24e980d6a3db4e3147, type: 2}
+  - {fileID: 11400000, guid: f52b2e6b0a17b0648a602b2b2b5b66d6, type: 2}
+  - {fileID: 11400000, guid: e5c153d78172b794b830bda067bd6fd6, type: 2}
+  - {fileID: 11400000, guid: fe23552f140aa3c45b8c631d550fd1e1, type: 2}
   items:
   - {fileID: 11400000, guid: 32b79df4c39956f4c81587596a40a0db, type: 2}
+  - {fileID: 11400000, guid: 32f96a6f26004984d8f7d39ede1d538c, type: 2}

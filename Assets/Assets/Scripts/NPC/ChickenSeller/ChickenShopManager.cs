@@ -2,10 +2,12 @@ using UnityEngine;
 
 public class ChickenShopManager : MonoBehaviour
 {
-    [SerializeField] private ChickenShopDatabase database;
+    [SerializeField] private AnimalShopDatabase database;
     [SerializeField] private ChickenShopUI shopUI;
     [SerializeField] private ChickenSpawner spawner;
     [SerializeField] private ChickenUnlockStorage unlockStorage;
+    [SerializeField] private CowSpawner cowSpawner;
+    [SerializeField] private CowUnlockStorage cowUnlockStorage;
     [SerializeField] private Wallet wallet;
     [SerializeField] private Player player;
     [SerializeField] private ItemManager itemManager;
@@ -14,6 +16,8 @@ public class ChickenShopManager : MonoBehaviour
     {
         if (unlockStorage == null) unlockStorage = FindObjectOfType<ChickenUnlockStorage>();
         if (spawner == null) spawner = FindObjectOfType<ChickenSpawner>();
+        if (cowUnlockStorage == null) cowUnlockStorage = FindObjectOfType<CowUnlockStorage>();
+        if (cowSpawner == null) cowSpawner = FindObjectOfType<CowSpawner>();
         if (wallet == null) wallet = FindObjectOfType<Wallet>();
         if (player == null) player = FindObjectOfType<Player>();
         if (itemManager == null) itemManager = FindObjectOfType<ItemManager>();
@@ -26,9 +30,14 @@ public class ChickenShopManager : MonoBehaviour
             spawner.ApplyUnlocked(unlockStorage.UnlockedIds);
         }
 
+        if (cowSpawner && cowUnlockStorage != null)
+        {
+            cowSpawner.ApplyUnlocked(cowUnlockStorage.UnlockedIds);
+        }
+
         if (shopUI && database)
         {
-            shopUI.Setup(database.chickens, database.items, OnBuyChicken, OnBuyItem, IsOwned, CanAfford, CanAffordItem);
+            shopUI.Setup(database.chickens, database.cows, database.items, OnBuyChicken, OnBuyCow, OnBuyItem, IsOwnedChicken, IsOwnedCow, CanAffordChicken, CanAffordCow, CanAffordItem);
         }
     }
 
@@ -92,13 +101,75 @@ public class ChickenShopManager : MonoBehaviour
         LoadDataManager.RaiseGoldChanged();
     }
 
-    private bool IsOwned(ChickenShopItem item)
+    private bool IsOwnedChicken(ChickenShopItem item)
     {
         if (item == null || unlockStorage == null) return false;
         return unlockStorage.IsUnlocked(item.slotId);
     }
 
-    private bool CanAfford(ChickenShopItem item)
+    private bool CanAffordChicken(ChickenShopItem item)
+    {
+        if (item == null || wallet == null) return true;
+        return wallet.CanAfford(item.price);
+    }
+
+    private void OnBuyCow(CowShopItem item)
+    {
+        if (item == null)
+        {
+            Debug.LogWarning("[ChickenShop] OnBuyCow: item NULL");
+            return;
+        }
+
+        if (cowUnlockStorage == null)
+        {
+            Debug.LogError("[ChickenShop] OnBuyCow: cowUnlockStorage NULL");
+            return;
+        }
+
+        if (wallet == null)
+        {
+            Debug.LogError("[ChickenShop] OnBuyCow: wallet NULL");
+            return;
+        }
+
+        Debug.Log($"[ChickenShop] Try buy cow '{item.displayName}' for slotId='{item.slotId}', price={item.price}");
+
+        if (string.IsNullOrEmpty(item.slotId))
+        {
+            Debug.LogError("[ChickenShop] OnBuyCow: item.slotId EMPTY");
+            return;
+        }
+
+        if (cowUnlockStorage.IsUnlocked(item.slotId))
+        {
+            Debug.Log($"[ChickenShop] Cow slot '{item.slotId}' already unlocked -> skip");
+            return;
+        }
+
+        if (!wallet.Spend(item.price))
+        {
+            Debug.LogWarning("[ChickenShop] Not enough gold to buy cow.");
+            return;
+        }
+
+        cowUnlockStorage.Unlock(item.slotId);
+        Debug.Log($"[ChickenShop] Unlocked cow slot '{item.slotId}'. Activating slot in spawner...");
+
+        bool activated = cowSpawner != null && cowSpawner.ActivateSlot(item.slotId);
+        Debug.Log($"[ChickenShop] ActivateSlot('{item.slotId}') result = {activated}");
+
+        shopUI?.Refresh();
+        LoadDataManager.RaiseGoldChanged();
+    }
+
+    private bool IsOwnedCow(CowShopItem item)
+    {
+        if (item == null || cowUnlockStorage == null) return false;
+        return cowUnlockStorage.IsUnlocked(item.slotId);
+    }
+
+    private bool CanAffordCow(CowShopItem item)
     {
         if (item == null || wallet == null) return true;
         return wallet.CanAfford(item.price);
