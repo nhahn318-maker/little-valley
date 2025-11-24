@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
+using UnityEngine.EventSystems;
 
 public class PlayerFarmController : MonoBehaviour {
     [Header("Tilemaps")]
@@ -41,9 +42,29 @@ public class PlayerFarmController : MonoBehaviour {
 
     [Header("Player")]
     [SerializeField] private Player player;
+    [Header("Input")]
+    [SerializeField] private bool enableMouseActions = true;
+    [SerializeField] private Camera targetCamera;
+    [SerializeField] private RectTransform toolbarUIRoot;
+    [SerializeField] private bool blockActionsOnlyToolbar = true;
+    [Header("Mouse Action Movement")]
+    [SerializeField] private float actionReachDistance = 0.5f;
+    [SerializeField] private float actionMoveTimeout = 1.5f;
 
     private Dictionary<string, ItemData> _itemByName;
     private readonly HashSet<Vector3Int> growing = new HashSet<Vector3Int>();
+    private readonly Dictionary<Vector3Int, TilemapState> stateCache = new Dictionary<Vector3Int, TilemapState>();
+    private bool stateCacheInitialized;
+    private Coroutine pendingMouseActionRoutine;
+    private static readonly List<RaycastResult> toolbarRaycastResults = new List<RaycastResult>();
+
+    private enum FarmActionType
+    {
+        Hoe,
+        Plant,
+        Water,
+        Harvest
+    }
 
     void Awake()
     {
@@ -56,6 +77,13 @@ public class PlayerFarmController : MonoBehaviour {
                     _itemByName[it.itemName] = it;
             }
         }
+
+        if (targetCamera == null)
+        {
+            targetCamera = Camera.main;
+        }
+
+        BuildStateCache();
     }
 
     void Update()
@@ -64,14 +92,52 @@ public class PlayerFarmController : MonoBehaviour {
         if (Input.GetKeyDown(KeyCode.V)) HandlePlantAction();
         if (Input.GetKeyDown(KeyCode.B)) HandleWaterAction();
         if (Input.GetKeyDown(KeyCode.M)) HandleHarvestAction();
+
+        if (enableMouseActions && Input.GetMouseButtonDown(0) && !IsPointerOverBlockedUI())
+        {
+            HandleMousePrimaryAction();
+        }
+    }
+
+    private bool IsPointerOverBlockedUI()
+    {
+        if (blockActionsOnlyToolbar && toolbarUIRoot != null)
+        {
+            if (!toolbarUIRoot.gameObject.activeInHierarchy) return false;
+
+            var cam = GetCanvasCamera(toolbarUIRoot);
+            if (RectTransformUtility.RectangleContainsScreenPoint(toolbarUIRoot, Input.mousePosition, cam))
+                return true;
+
+            if (EventSystem.current == null) return false;
+            toolbarRaycastResults.Clear();
+            var pointerData = new PointerEventData(EventSystem.current) { position = Input.mousePosition };
+            EventSystem.current.RaycastAll(pointerData, toolbarRaycastResults);
+            for (int i = 0; i < toolbarRaycastResults.Count; i++)
+            {
+                if (toolbarRaycastResults[i].gameObject.GetComponentInParent<Toolbar_UI>() != null)
+                    return true;
+            }
+            return false;
+        }
+
+        if (EventSystem.current == null) return false;
+        return EventSystem.current.IsPointerOverGameObject();
     }
 
     // ====== Actions ======
-    private void HandleHoeAction()
+    private void HandleHoeAction(bool useMouseTarget = false, Vector3Int? overrideCell = null)
     {
         if (!IsHoeSelected()) { Debug.Log("Không phải cuốc"); return; }
 
-        Vector3Int targetCell = GetTargetCell(tm_Soil);
+        Vector3Int targetCell;
+        if (overrideCell.HasValue)
+            targetCell = overrideCell.Value;
+        else if (!TryGetActionCell(tm_Soil, useMouseTarget, out targetCell))
+        {
+            Debug.Log("Không xác định được ô để cuốc.");
+            return;
+        }
 
         // ✅ KHÔNG dựa vào tm_Grass nữa — đọc state từ dữ liệu
         var state = GetState(targetCell);
@@ -90,13 +156,14 @@ public class PlayerFarmController : MonoBehaviour {
         tm_Soil.SetTile(targetCell, tileMapManager.DugSoilRuleTile);
         RefreshNeighbors(targetCell);
         tileMapManager.SetTerrainState(targetCell.x, targetCell.y, TilemapState.Soil);
+        CacheState(targetCell, TilemapState.Soil);
 
         Vector2 dir = playerMovement.LastMoveDirection;
         if (dir == Vector2.zero) dir = Vector2.down;
         PlayHoeAnimation(dir);
     }
 
-    private void HandlePlantAction()
+    private void HandlePlantAction(bool useMouseTarget = false, Vector3Int? overrideCell = null)
     {
         if (!TryGetSelectedSeedCropType(out var cropType, out var seedName))
         {
@@ -113,7 +180,14 @@ public class PlayerFarmController : MonoBehaviour {
             return;
         }
 
-        Vector3Int target = GetTargetCell(tm_Soil);
+        Vector3Int target;
+        if (overrideCell.HasValue)
+            target = overrideCell.Value;
+        else if (!TryGetActionCell(tm_Soil, useMouseTarget, out target))
+        {
+            Debug.Log("Không xác định được ô để trồng.");
+            return;
+        }
 
         // Cho phép trồng nếu ô đang là Soil (đã cuốc) và chưa có crop hiển thị
         var soil = tm_Soil.GetTile(target);
@@ -137,6 +211,7 @@ public class PlayerFarmController : MonoBehaviour {
 
             tm_Crop.SetTile(target, stages[0]);
             tileMapManager.SetPlanted(target.x, target.y, cropType);
+            CacheState(target, TilemapState.Planted);
             StartGrowthIfNeeded(target);
         }
         else
@@ -145,13 +220,21 @@ public class PlayerFarmController : MonoBehaviour {
         }
     }
 
-    private void HandleWaterAction()
+    private void HandleWaterAction(bool useMouseTarget = false, Vector3Int? overrideCell = null)
     {
         if (!IsWateringCanSelected()) { Debug.Log("Không phải bình tưới"); return; }
 
-        Vector3Int target = GetTargetCell(tm_Soil);
+        Vector3Int target;
+        if (overrideCell.HasValue)
+            target = overrideCell.Value;
+        else if (!TryGetActionCell(tm_Soil, useMouseTarget, out target))
+        {
+            Debug.Log("Không xác định được ô để tưới.");
+            return;
+        }
         var soil = tm_Soil.GetTile(target);
         var wet = tm_WetSoil.GetTile(target);
+        var state = GetState(target);
 
         if (soil == tileMapManager.DugSoilRuleTile && wet == null)
         {
@@ -161,14 +244,20 @@ public class PlayerFarmController : MonoBehaviour {
 
             tm_WetSoil.SetTile(target, tileMapManager.WetSoilRuleTile);
 
-            if (tileMapManager.IsPlanted(target))
+            bool isPlanted = state == TilemapState.Planted;
+            if (!isPlanted)
+                isPlanted = tileMapManager.IsPlanted(target);
+
+            if (isPlanted)
             {
                 tileMapManager.SetWatered(target.x, target.y, true);
+                CacheState(target, TilemapState.Planted);
                 StartGrowthIfNeeded(target);
             }
             else
             {
                 tileMapManager.SetWatered(target.x, target.y, true);
+                CacheState(target, TilemapState.WetSoil);
             }
         }
         else
@@ -177,9 +266,16 @@ public class PlayerFarmController : MonoBehaviour {
         }
     }
 
-    private void HandleHarvestAction()
+    private void HandleHarvestAction(bool useMouseTarget = false, Vector3Int? overrideCell = null)
     {
-        Vector3Int target = GetTargetCell(tm_Ground);
+        Vector3Int target;
+        if (overrideCell.HasValue)
+            target = overrideCell.Value;
+        else if (!TryGetActionCell(tm_Ground, useMouseTarget, out target))
+        {
+            Debug.Log("Không xác định được ô để thu hoạch.");
+            return;
+        }
 
         var crop = tileMapManager.GetCropType(target);
         var stages = tileMapManager.GetStages(crop);
@@ -196,6 +292,7 @@ public class PlayerFarmController : MonoBehaviour {
         {
             tm_Crop.SetTile(target, null);
             tileMapManager.SetHarvested(target.x, target.y, TilemapState.WetSoil);
+            CacheState(target, TilemapState.WetSoil);
 
             if (player != null && player.inventory != null)
             {
@@ -276,6 +373,66 @@ public class PlayerFarmController : MonoBehaviour {
             }
         }
     }
+    private void ExecuteFarmAction(FarmActionType type, Vector3Int cell)
+    {
+        switch (type)
+        {
+            case FarmActionType.Hoe:
+                HandleHoeAction(false, cell);
+                break;
+            case FarmActionType.Plant:
+                HandlePlantAction(false, cell);
+                break;
+            case FarmActionType.Water:
+                HandleWaterAction(false, cell);
+                break;
+            case FarmActionType.Harvest:
+                HandleHarvestAction(false, cell);
+                break;
+        }
+    }
+
+    private bool TryQueueMouseAction(FarmActionType type, Tilemap tilemap, Vector3Int cell)
+    {
+        if (playerMovement == null || tilemap == null) return false;
+
+        Vector3 worldTarget = tilemap.GetCellCenterWorld(cell);
+        Vector2 target2D = new Vector2(worldTarget.x, worldTarget.y);
+        if (Vector2.Distance(playerMovement.Position, target2D) <= actionReachDistance)
+            return false;
+
+        playerMovement.MoveToWorldPosition(target2D);
+        if (pendingMouseActionRoutine != null)
+            StopCoroutine(pendingMouseActionRoutine);
+        pendingMouseActionRoutine = StartCoroutine(WaitAndExecuteQueuedAction(type, cell, target2D));
+        return true;
+    }
+
+    private IEnumerator WaitAndExecuteQueuedAction(FarmActionType type, Vector3Int cell, Vector2 worldTarget)
+    {
+        float elapsed = 0f;
+        while (elapsed < actionMoveTimeout)
+        {
+            if (playerMovement == null)
+            {
+                pendingMouseActionRoutine = null;
+                yield break;
+            }
+
+            if (Vector2.Distance(playerMovement.Position, worldTarget) <= actionReachDistance)
+            {
+                ExecuteFarmAction(type, cell);
+                pendingMouseActionRoutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        pendingMouseActionRoutine = null;
+        Debug.Log("Không thể tới gần ô mục tiêu để thực hiện hành động.");
+    }
 
     // ====== Helpers ======
     private Vector3Int GetTargetCell(Tilemap tilemap)
@@ -289,6 +446,29 @@ public class PlayerFarmController : MonoBehaviour {
         }
         Vector3Int playerCell = tilemap.WorldToCell(transform.position);
         return playerCell + new Vector3Int((int)dir.x, (int)dir.y, 0);
+    }
+
+    private bool TryGetMouseTargetCell(Tilemap tilemap, out Vector3Int cell)
+    {
+        cell = Vector3Int.zero;
+        var cam = targetCamera != null ? targetCamera : Camera.main;
+        if (cam == null) return false;
+
+        Vector3 world = cam.ScreenToWorldPoint(Input.mousePosition);
+        world.z = 0f;
+        cell = tilemap.WorldToCell(world);
+        return true;
+    }
+
+    private bool TryGetActionCell(Tilemap tilemap, bool useMouse, out Vector3Int cell)
+    {
+        if (useMouse)
+        {
+            return TryGetMouseTargetCell(tilemap, out cell);
+        }
+
+        cell = GetTargetCell(tilemap);
+        return true;
     }
 
     private void RefreshNeighbors(Vector3Int cell)
@@ -337,16 +517,24 @@ public class PlayerFarmController : MonoBehaviour {
     {
         cropType = CropType.None; seedName = null;
         var cur = GetSelectedItemData();
-        if (cur == null) return false;
 
-        if (cur.itemName == "Beetroot_Seeds") { cropType = CropType.Beetroot; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Cabbage_Seeds") { cropType = CropType.Cabbage; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Tomato_Seeds") { cropType = CropType.Tomato; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Watermelon_Seeds") { cropType = CropType.Watermelon; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Strawberry_Seeds") { cropType = CropType.Strawberry; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Grapes_Seeds") { cropType = CropType.Grapes; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Pumpkin_Seeds") { cropType = CropType.Pumpkin; seedName = cur.itemName; return true; }
-        if (cur.itemName == "Grain_Seeds") { cropType = CropType.Grain; seedName = cur.itemName; return true; }
+        string itemName = cur?.itemName;
+        if (string.IsNullOrEmpty(itemName))
+        {
+            itemName = toolbar != null ? toolbar.GetSelectedItemName() : null;
+        }
+        if (string.IsNullOrEmpty(itemName)) return false;
+
+        string norm = itemName.Replace(' ', '_');
+
+        if (norm == "Beetroot_Seeds") { cropType = CropType.Beetroot; seedName = itemName; return true; }
+        if (norm == "Cabbage_Seeds") { cropType = CropType.Cabbage; seedName = itemName; return true; }
+        if (norm == "Tomato_Seeds") { cropType = CropType.Tomato; seedName = itemName; return true; }
+        if (norm == "Watermelon_Seeds") { cropType = CropType.Watermelon; seedName = itemName; return true; }
+        if (norm == "Strawberry_Seeds") { cropType = CropType.Strawberry; seedName = itemName; return true; }
+        if (norm == "Grapes_Seeds") { cropType = CropType.Grapes; seedName = itemName; return true; }
+        if (norm == "Pumpkin_Seeds") { cropType = CropType.Pumpkin; seedName = itemName; return true; }
+        if (norm == "Grain_Seeds") { cropType = CropType.Grain; seedName = itemName; return true; }
         return false;
     }
 
@@ -408,14 +596,27 @@ public class PlayerFarmController : MonoBehaviour {
     // ====== NEW: đọc state từ dữ liệu, tránh phụ thuộc tm_Grass ======
     private TilemapState GetState(Vector3Int cell)
     {
-        var map = LoadDataManager.userInGame?.mapInGame;
-        if (map == null || map.lstTilemapDetail == null) return TilemapState.Grass;
+        if (!stateCacheInitialized)
+            BuildStateCache();
 
-        for (int i = 0; i < map.lstTilemapDetail.Count; i++)
+        if (stateCache.TryGetValue(cell, out var cached))
+            return cached;
+
+        var map = LoadDataManager.userInGame?.mapInGame;
+        if (map != null && map.lstTilemapDetail != null)
         {
-            var d = map.lstTilemapDetail[i];
-            if (d.x == cell.x && d.y == cell.y) return d.tilemapState;
+            for (int i = 0; i < map.lstTilemapDetail.Count; i++)
+            {
+                var d = map.lstTilemapDetail[i];
+                if (d.x == cell.x && d.y == cell.y)
+                {
+                    CacheState(cell, d.tilemapState);
+                    return d.tilemapState;
+                }
+            }
         }
+
+        CacheState(cell, TilemapState.Grass);
         return TilemapState.Grass; // mặc định
     }
 
@@ -423,6 +624,28 @@ public class PlayerFarmController : MonoBehaviour {
     {
         // Cho cuốc khi là cỏ hoặc nền đất thường (không planted)
         return state == TilemapState.Grass || state == TilemapState.Ground;
+    }
+
+    private void BuildStateCache()
+    {
+        stateCache.Clear();
+        var map = LoadDataManager.userInGame?.mapInGame;
+        if (map != null && map.lstTilemapDetail != null)
+        {
+            for (int i = 0; i < map.lstTilemapDetail.Count; i++)
+            {
+                var d = map.lstTilemapDetail[i];
+                stateCache[new Vector3Int(d.x, d.y, 0)] = d.tilemapState;
+            }
+        }
+        stateCacheInitialized = true;
+    }
+
+    private void CacheState(Vector3Int cell, TilemapState state)
+    {
+        if (!stateCacheInitialized)
+            BuildStateCache();
+        stateCache[cell] = state;
     }
 
     /// <summary>
@@ -465,5 +688,90 @@ public class PlayerFarmController : MonoBehaviour {
             default:
                 return true; // Mặc định cho phép tất cả
         }
+    }
+
+    private Camera GetCanvasCamera(RectTransform rect)
+    {
+        var canvas = rect.GetComponentInParent<Canvas>();
+        if (canvas != null)
+        {
+            if (canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                return null;
+            if (canvas.worldCamera != null)
+                return canvas.worldCamera;
+        }
+        return targetCamera != null ? targetCamera : Camera.main;
+    }
+
+    public RectTransform GetToolbarRect()
+    {
+        return toolbar != null ? toolbar.GetComponent<RectTransform>() : null;
+    }
+
+    private void HandleMousePrimaryAction()
+    {
+        if (pendingMouseActionRoutine != null)
+        {
+            StopCoroutine(pendingMouseActionRoutine);
+            pendingMouseActionRoutine = null;
+        }
+
+        var selected = GetSelectedItemData();
+        Tilemap targetMap = null;
+        FarmActionType actionType = FarmActionType.Harvest;
+
+        if (selected != null && selected.itemType == ItemType.Tool)
+        {
+            if (selected.toolType == ToolType.Hoe)
+            {
+                targetMap = tm_Soil;
+                actionType = FarmActionType.Hoe;
+            }
+            else if (selected.toolType == ToolType.Watering_Can)
+            {
+                targetMap = tm_Soil;
+                actionType = FarmActionType.Water;
+            }
+            else
+            {
+                return;
+            }
+        }
+        else if (TryGetSelectedSeedCropType(out _, out _))
+        {
+            targetMap = tm_Soil;
+            actionType = FarmActionType.Plant;
+        }
+        else if (selected == null)
+        {
+            targetMap = tm_Ground;
+            actionType = FarmActionType.Harvest;
+        }
+        else
+        {
+            return;
+        }
+
+        if (targetMap == null) return;
+
+        if (!TryGetActionCell(targetMap, true, out var cell))
+        {
+            Debug.Log("Không xác định được ô mục tiêu.");
+            return;
+        }
+
+        if (TryQueueMouseAction(actionType, targetMap, cell))
+            return;
+
+        ExecuteFarmAction(actionType, cell);
+    }
+
+    public bool IsHandsEmpty()
+    {
+        var selected = GetSelectedItemData();
+        if (selected == null) return true;
+        if (selected.itemType == ItemType.Tool) return false;
+        if (TryGetSelectedSeedCropType(out _, out _)) return false;
+        return string.IsNullOrEmpty(toolbar?.GetSelectedItemName());
     }
 }

@@ -63,7 +63,13 @@ public class TileMapManager : MonoBehaviour {
     // Kiểm tra khô đất định kỳ (thời gian giây thật giữa 2 lần quét)
     [SerializeField] private float decayCheckIntervalRealSeconds = 2f;
 
+    [Header("Saving")]
+    [Tooltip("Delay trước khi lưu map lên server để gom nhiều thay đổi.")]
+    [SerializeField] private float mapSaveDelaySeconds = 0.4f;
+    [SerializeField] private bool autoSaveEnabled = false;
+
     private Coroutine decayRoutine;
+    private bool mapDirty;
 
     private IEnumerator Start()
     {
@@ -81,7 +87,7 @@ public class TileMapManager : MonoBehaviour {
             LoadDataManager.userInGame.mapInGame.lstTilemapDetail.Count == 0)
         {
             GenerateNewGrassMap();
-            SaveMap();
+            RequestAutoSave(true);
         }
 
         yield return null;
@@ -199,6 +205,9 @@ public class TileMapManager : MonoBehaviour {
             StopCoroutine(decayRoutine);
             decayRoutine = null;
         }
+
+        CancelInvoke(nameof(FlushMapSave));
+        FlushMapSave();
     }
 
     private void GenerateNewGrassMap()
@@ -389,7 +398,7 @@ public class TileMapManager : MonoBehaviour {
             ResetStateAnchor(d);
         }
 
-        SaveMap();
+        RequestAutoSave();
         ApplyDetail(d);
     }
 
@@ -416,7 +425,7 @@ public class TileMapManager : MonoBehaviour {
 
         if (changed)
         {
-            SaveMap();
+            RequestAutoSave();
             ApplyDetail(d);
         }
         return changed;
@@ -440,7 +449,7 @@ public class TileMapManager : MonoBehaviour {
         else
             d.plantedSeason = -1;
 
-        SaveMap();
+        RequestAutoSave();
         ApplyDetail(d);
     }
 
@@ -457,7 +466,7 @@ public class TileMapManager : MonoBehaviour {
         d.watered = (terrainAfter == TilemapState.WetSoil);
         d.plantedSeason = -1; // Reset mùa trồng
 
-        SaveMap();
+        RequestAutoSave();
         ApplyDetail(d);
     }
 
@@ -466,7 +475,7 @@ public class TileMapManager : MonoBehaviour {
         var d = EnsureTileExists(x, y);
         
         d.growthStage = stage;
-        SaveMap();
+        RequestAutoSave();
         ApplyDetail(d);
     }
 
@@ -498,11 +507,50 @@ public class TileMapManager : MonoBehaviour {
         return CropType.None;
     }
 
-    private void SaveMap()
+    private void RequestAutoSave(bool immediate = false)
+    {
+        if (!autoSaveEnabled) return;
+        RequestSaveMap(immediate);
+    }
+
+    private void RequestSaveMap(bool immediate = false)
+    {
+        mapDirty = true;
+
+        if (immediate || mapSaveDelaySeconds <= 0f)
+        {
+            CancelInvoke(nameof(FlushMapSave));
+            FlushMapSave();
+            return;
+        }
+
+        CancelInvoke(nameof(FlushMapSave));
+        Invoke(nameof(FlushMapSave), mapSaveDelaySeconds);
+    }
+
+    private void FlushMapSave()
+    {
+        if (!mapDirty) return;
+        mapDirty = false;
+        SaveMapImmediate();
+    }
+
+    private void SaveMapImmediate()
     {
         var uid = LoadDataManager.firebaseUser.UserId;
+        if (string.IsNullOrEmpty(uid))
+        {
+            Debug.LogWarning("[TileMapManager] Không thể lưu map vì thiếu userId.");
+            return;
+        }
+
         var mapJson = JsonConvert.SerializeObject(LoadDataManager.userInGame.mapInGame);
         databaseManager.WriteRawJson($"Users/{uid}/mapInGame", mapJson);
+    }
+
+    public void ForceSaveMapNow()
+    {
+        RequestSaveMap(true);
     }
 
     private IEnumerator TryLoadMapFromFirebase()
@@ -596,7 +644,7 @@ public class TileMapManager : MonoBehaviour {
                 }
             }
 
-            if (anyChanged) SaveMap();
+            if (anyChanged) RequestAutoSave();
         }
     }
 
@@ -689,7 +737,7 @@ public class TileMapManager : MonoBehaviour {
             // Grass/Ground/WetSoil: giữ nguyên
         }
 
-        if (anyChanged) SaveMap();
+        if (anyChanged) RequestAutoSave();
     }
 
     /// <summary>

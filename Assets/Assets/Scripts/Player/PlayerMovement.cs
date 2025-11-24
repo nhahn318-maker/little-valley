@@ -4,6 +4,8 @@ using UnityEngine.EventSystems;
 
 public class PlayerMovement : MonoBehaviour {
     [SerializeField] private float speed = 0.5f;
+    [SerializeField, Tooltip("Tốc độ nhân thêm khi di chuyển theo chuột ( < 1 để chậm hơn )")]
+    private float mouseMoveSpeedMultiplier = 0.6f;
     [SerializeField] private Rigidbody2D rb;
     [SerializeField] private Animator anim;
 
@@ -13,6 +15,7 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private GameObject shopCropPanel;
     [SerializeField] private GameObject shopBuildingPanel;
     [SerializeField] private GameObject shopAnimalPanel;
+    [SerializeField] private RectTransform toolbarUIRoot;
 
     private Vector2 input;
     private Vector2 lastMoveDirection;
@@ -24,6 +27,7 @@ public class PlayerMovement : MonoBehaviour {
 
     public Vector2 LastMoveDirection => lastMoveDirection;
     private float inputLockedUntil = 0f;
+    private bool keyboardInputThisFrame = false;
 
     void Update()
     {
@@ -52,9 +56,25 @@ public class PlayerMovement : MonoBehaviour {
         HandleAnimation();
     }
 
+    private void OnValidate()
+    {
+        mouseMoveSpeedMultiplier = Mathf.Clamp(mouseMoveSpeedMultiplier, 0.05f, 1f);
+    }
+
+    public Vector2 Position => rb != null ? rb.position : (Vector2)transform.position;
+
+    public void MoveToWorldPosition(Vector2 worldPosition)
+    {
+        targetPosition = worldPosition;
+        isMovingToMouse = true;
+    }
+
     private void FixedUpdate()
     {
-        rb.velocity = input * speed;
+        float appliedSpeed = speed;
+        if (isMovingToMouse)
+            appliedSpeed *= mouseMoveSpeedMultiplier;
+        rb.velocity = input * appliedSpeed;
     }
 
     private bool IsUIPanelOpen()
@@ -70,45 +90,93 @@ public class PlayerMovement : MonoBehaviour {
     {
         if (Input.GetMouseButtonDown(0))
         {
-
-            // Nếu click trúng Toolbar thì chặn
-            PointerEventData pointerData = new PointerEventData(EventSystem.current)
+            if (IsPointerOverToolbar())
             {
-                position = Input.mousePosition
-            };
-            List<RaycastResult> results = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointerData, results);
-
-            foreach (var r in results)
-            {
-                if (r.gameObject.GetComponentInParent<Toolbar_UI>() != null)
-                {
-                    return; // click vào toolbar → không di chuyển
-                }
+                Debug.Log("[PlayerMovement] Click bị chặn vì đang ở Toolbar.");
+                CancelMouseMovement();
+                return;
             }
 
-            // Không vướng gì → cho move
-            Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+            var cam = Camera.main;
+            var screenPos = Input.mousePosition;
+            if (cam != null)
+                screenPos.z = Mathf.Abs(transform.position.z - cam.transform.position.z);
+            else
+                screenPos.z = 10f;
+
+            Vector3 mouseWorld = cam != null ? cam.ScreenToWorldPoint(screenPos) : screenPos;
             targetPosition = new Vector2(mouseWorld.x, mouseWorld.y);
             isMovingToMouse = true;
         }
     }
 
+    private void CancelMouseMovement()
+    {
+        isMovingToMouse = false;
+        input = Vector2.zero;
+        if (rb != null) rb.velocity = Vector2.zero;
+        targetPosition = rb != null ? rb.position : targetPosition;
+    }
+
+    private static readonly List<RaycastResult> toolbarRaycastResults = new List<RaycastResult>();
+
+    private bool IsPointerOverToolbar()
+    {
+        if (toolbarUIRoot != null && toolbarUIRoot.gameObject.activeInHierarchy)
+        {
+            var cam = GetCanvasCamera(toolbarUIRoot);
+            bool insideRect = RectTransformUtility.RectangleContainsScreenPoint(toolbarUIRoot, Input.mousePosition, cam);
+            if (insideRect)
+            {
+                Debug.Log("[PlayerMovement] Pointer nằm trong Toolbar Rect.");
+                return true;
+            }
+        }
+
+        if (EventSystem.current == null)
+            return false;
+
+        toolbarRaycastResults.Clear();
+        var pointerData = new PointerEventData(EventSystem.current) { position = Input.mousePosition };
+        EventSystem.current.RaycastAll(pointerData, toolbarRaycastResults);
+        for (int i = 0; i < toolbarRaycastResults.Count; i++)
+        {
+            if (toolbarRaycastResults[i].gameObject.GetComponentInParent<Toolbar_UI>() != null)
+            {
+                Debug.Log("[PlayerMovement] Pointer raycast trúng Toolbar element: " + toolbarRaycastResults[i].gameObject.name);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Camera GetCanvasCamera(RectTransform rect)
+    {
+        var canvas = rect.GetComponentInParent<Canvas>();
+        if (canvas != null)
+        {
+            if (canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                return null;
+            if (canvas.worldCamera != null)
+                return canvas.worldCamera;
+        }
+        return Camera.main;
+    }
+
     private void HandleKeyboardInput()
     {
-        if (!isMovingToMouse)
+        float moveX = Input.GetAxisRaw("Horizontal");
+        float moveY = Input.GetAxisRaw("Vertical");
+
+        if (Mathf.Abs(moveX) > 0.01f || Mathf.Abs(moveY) > 0.01f)
         {
-            float moveX = Input.GetAxisRaw("Horizontal");
-            float moveY = Input.GetAxisRaw("Vertical");
-
-            if ((moveX == 0 && moveY == 0) && (input.x != 0 || input.y != 0))
-            {
-                lastMoveDirection = input;
-            }
-
+            keyboardInputThisFrame = true;
+            CancelMouseMovement();
             input.x = moveX;
             input.y = moveY;
             input.Normalize();
+            if (input != Vector2.zero)
+                lastMoveDirection = input;
         }
     }
 
@@ -133,6 +201,12 @@ public class PlayerMovement : MonoBehaviour {
                 isMovingToMouse = false;
             }
         }
+        else if (!keyboardInputThisFrame)
+        {
+            input = Vector2.zero;
+        }
+
+        keyboardInputThisFrame = false;
     }
 
     private void HandleFlip()
