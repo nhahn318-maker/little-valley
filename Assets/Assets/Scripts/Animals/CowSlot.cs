@@ -18,11 +18,11 @@ public class CowSlot : MonoBehaviour
         if (!cow) cow = GetComponentInChildren<CowAI>(true);
         if (cow == null)
         {
-            Debug.LogWarning($"[CowSlot] '{name}' could not find CowAI child. SlotId='{slotId}'");
+           //Debug.LogWarning($"[CowSlot] '{name}' could not find CowAI child. SlotId='{slotId}'");
         }
         else
         {
-            Debug.Log($"[CowSlot] Awake on '{name}' with slotId='{slotId}', unlockedByDefault={unlockedByDefault}. Cow object='{cow.gameObject.name}', activeSelf={cow.gameObject.activeSelf}");
+            //Debug.Log($"[CowSlot] Awake on '{name}' with slotId='{slotId}', unlockedByDefault={unlockedByDefault}. Cow object='{cow.gameObject.name}', activeSelf={cow.gameObject.activeSelf}");
         }
         SetUnlocked(unlockedByDefault);
     }

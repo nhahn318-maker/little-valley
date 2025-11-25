@@ -28,7 +28,7 @@ public class ChickenSpawner : MonoBehaviour
         foreach (var kvp in slots)
         {
             bool shouldUnlock = unlockedSet.Contains(kvp.Key);
-            Debug.Log($"[ChickenSpawner]  - Slot '{kvp.Key}' => {(shouldUnlock ? "UNLOCK" : "LOCK")}");
+            //Debug.Log($"[ChickenSpawner]  - Slot '{kvp.Key}' => {(shouldUnlock ? "UNLOCK" : "LOCK")}");
             kvp.Value.SetUnlocked(shouldUnlock);
         }
     }

@@ -140,7 +140,7 @@ public class ChickenAI : MonoBehaviour
             scale.x = -Mathf.Abs(_baseVisualScale.x); // Flip theo chiều X để hiển thị đúng hướng
             if (_lastFlipXSign != -1)
             {
-                Debug.Log($"{name}: Flip X -> -1 (up-left, using ChickenMoveUp)", this);
+                //Debug.Log($"{name}: Flip X -> -1 (up-left, using ChickenMoveUp)", this);
                 _lastFlipXSign = -1;
             }
         }

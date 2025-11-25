@@ -18,11 +18,11 @@ public class ChickenSlot : MonoBehaviour
         if (!chicken) chicken = GetComponentInChildren<ChickenAI>(true);
         if (chicken == null)
         {
-            Debug.LogWarning($"[ChickenSlot] '{name}' could not find ChickenAI child. SlotId='{slotId}'");
+            //Debug.LogWarning($"[ChickenSlot] '{name}' could not find ChickenAI child. SlotId='{slotId}'");
         }
         else
         {
-            Debug.Log($"[ChickenSlot] Awake on '{name}' with slotId='{slotId}', unlockedByDefault={unlockedByDefault}. Chicken object='{chicken.gameObject.name}', activeSelf={chicken.gameObject.activeSelf}");
+            //Debug.Log($"[ChickenSlot] Awake on '{name}' with slotId='{slotId}', unlockedByDefault={unlockedByDefault}. Chicken object='{chicken.gameObject.name}', activeSelf={chicken.gameObject.activeSelf}");
         }
         SetUnlocked(unlockedByDefault);
     }
@@ -32,7 +32,7 @@ public class ChickenSlot : MonoBehaviour
         IsUnlocked = unlocked;
         if (chicken && chicken.gameObject.activeSelf != unlocked)
         {
-            Debug.Log($"[ChickenSlot] SetUnlocked({unlocked}) on slotId='{slotId}'. SetActive on '{chicken.gameObject.name}'");
+            //Debug.Log($"[ChickenSlot] SetUnlocked({unlocked}) on slotId='{slotId}'. SetActive on '{chicken.gameObject.name}'");
             chicken.gameObject.SetActive(unlocked);
         }
     }

@@ -128,8 +128,8 @@ public class TileMapManager : MonoBehaviour {
         if (seasonManager != null && tm_ForestTree != null)
         {
             Season currentSeason = seasonManager.GetCurrentSeason();
-            Debug.Log($"[TileMapManager] Khởi tạo với mùa hiện tại: {currentSeason}");
-            Debug.Log($"[TileMapManager] SpringSummer tiles: {forestTiles_SpringSummer.Count}, Fall tiles: {forestTiles_Fall.Count}, Winter tiles: {forestTiles_Winter.Count}");
+           // Debug.Log($"[TileMapManager] Khởi tạo với mùa hiện tại: {currentSeason}");
+           // Debug.Log($"[TileMapManager] SpringSummer tiles: {forestTiles_SpringSummer.Count}, Fall tiles: {forestTiles_Fall.Count}, Winter tiles: {forestTiles_Winter.Count}");
             ApplyForestTilesForSeason(currentSeason);
         }
         else
@@ -912,7 +912,7 @@ public class TileMapManager : MonoBehaviour {
                         notFoundCount++;
                         if (notFoundCount <= 5)
                         {
-                            Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho tile: {currentTile.name} tại cell ({x}, {y}) khi khởi tạo mapping");
+                            //Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho tile: {currentTile.name} tại cell ({x}, {y}) khi khởi tạo mapping");
                         }
                     }
                 }
@@ -1124,7 +1124,7 @@ public class TileMapManager : MonoBehaviour {
         Debug.Log($"[TileMapManager] Tìm thấy {uniqueTiles.Count} loại tiles khác nhau trong Forest_Tree:");
         foreach (var tile in uniqueTiles)
         {
-            Debug.Log($"  - {tile.name} (Type: {tile.GetType().Name})");
+            //Debug.Log($"  - {tile.name} (Type: {tile.GetType().Name})");
         }
 
         // So sánh với tiles trong SpringSummer list
