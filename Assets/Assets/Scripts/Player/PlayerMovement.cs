@@ -14,6 +14,23 @@ public class TreeChopTileMapping
     public float animationDuration = 0.5f;
 }
 
+[System.Serializable]
+public class RockMineTileMapping
+{
+    [Tooltip("Tile đá gốc (tile bình thường)")]
+    public TileBase originalTile;
+    [Tooltip("Animated tile khi đá bị đập")]
+    public TileBase mineAnimatedTile;
+    [Tooltip("Thời gian animation chạy (giây), sau đó quay về tile gốc")]
+    public float animationDuration = 0.5f;
+    [Tooltip("Số lần đập để phá đá")]
+    public int hitsRequired = 3;
+    [Tooltip("Item drop khi phá đá (optional)")]
+    public ItemData dropItem;
+    [Tooltip("Số lượng item drop")]
+    public int dropAmount = 1;
+}
+
 public class PlayerMovement : MonoBehaviour {
     [SerializeField] private float speed = 0.5f;
     [SerializeField, Tooltip("Tốc độ nhân thêm khi di chuyển theo chuột ( < 1 để chậm hơn )")]
@@ -29,6 +46,15 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private Toolbar_UI toolbar;
     [Tooltip("Map từ tile gốc sang animated tile khi chặt")]
     [SerializeField] private List<TreeChopTileMapping> treeChopMappings = new List<TreeChopTileMapping>();
+
+    [Header("Rock Mine Settings")]
+    [SerializeField] private Tilemap rockTilemap;
+    [SerializeField] private float rockInteractDistance = 1.8f;
+    [SerializeField] private string pickaxeBlendXParam = "PickaxeX";
+    [SerializeField] private string pickaxeBlendYParam = "PickaxeY";
+    [Tooltip("Map từ tile gốc sang animated tile khi đập")]
+    [SerializeField] private List<RockMineTileMapping> rockMineMappings = new List<RockMineTileMapping>();
+    [SerializeField] private Player player;
 
     [Header("UI Panels")]
     [SerializeField] private GameObject inventoryBackground;
@@ -122,6 +148,12 @@ public class PlayerMovement : MonoBehaviour {
             }
 
             if (TryTriggerTreeChop(Input.mousePosition))
+            {
+                CancelMouseMovement();
+                return;
+            }
+
+            if (TryTriggerRockMine(Input.mousePosition))
             {
                 CancelMouseMovement();
                 return;
@@ -406,8 +438,22 @@ public class PlayerMovement : MonoBehaviour {
         return itemName.Equals("Axe", System.StringComparison.OrdinalIgnoreCase);
     }
 
+    private bool IsPickaxeSelected()
+    {
+        if (toolbar == null) return false;
+        string itemName = toolbar.GetSelectedItemName();
+        if (string.IsNullOrEmpty(itemName)) return false;
+        
+        // Kiểm tra tên item có phải "Pickaxe" không
+        return itemName.Equals("Pickaxe", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     // Lưu coroutine đang chạy cho mỗi cell để có thể cancel khi chặt liên tục
     private Dictionary<Vector3Int, Coroutine> activeTreeAnimations = new Dictionary<Vector3Int, Coroutine>();
+
+    // Rock mining - lưu số lần đập và coroutine cho mỗi cell
+    private Dictionary<Vector3Int, int> rockHitCounts = new Dictionary<Vector3Int, int>();
+    private Dictionary<Vector3Int, Coroutine> activeRockAnimations = new Dictionary<Vector3Int, Coroutine>();
 
     private void PlayTreeChopAnimation(Vector3Int cell, TileBase currentTile)
     {
@@ -465,4 +511,231 @@ public class PlayerMovement : MonoBehaviour {
         // Xóa khỏi dictionary
         activeTreeAnimations.Remove(cell);
     }
+
+    #region Rock Mining
+
+    private bool TryTriggerRockMine(Vector3 mouseScreenPosition)
+    {
+        // Kiểm tra player có đang cầm Pickaxe không
+        if (!IsPickaxeSelected())
+        {
+            return false;
+        }
+
+        if (rockTilemap == null || anim == null)
+        {
+            if (rockTilemap == null)
+                Debug.LogWarning("[PlayerMovement] TryTriggerRockMine failed: rockTilemap chưa được gán.");
+            if (anim == null)
+                Debug.LogWarning("[PlayerMovement] TryTriggerRockMine failed: animator null.");
+            return false;
+        }
+
+        var cam = Camera.main;
+        if (cam == null)
+        {
+            Debug.LogWarning("[PlayerMovement] TryTriggerRockMine failed: Camera.main null.");
+            return false;
+        }
+
+        var worldPos = cam.ScreenToWorldPoint(mouseScreenPosition);
+        worldPos.z = 0f;
+
+        Vector3Int cell = rockTilemap.WorldToCell(worldPos);
+        var tileAtCell = rockTilemap.GetTile(cell);
+
+        // Nếu cell click không có tile, tìm trong vùng lân cận
+        if (tileAtCell == null)
+        {
+            Vector3Int[] searchArea = new Vector3Int[] {
+                cell + Vector3Int.up,
+                cell + Vector3Int.down,
+                cell + Vector3Int.left,
+                cell + Vector3Int.right,
+                cell + new Vector3Int(1, 1, 0),
+                cell + new Vector3Int(-1, 1, 0),
+                cell + new Vector3Int(1, -1, 0),
+                cell + new Vector3Int(-1, -1, 0)
+            };
+
+            foreach (var neighbor in searchArea)
+            {
+                var neighborTile = rockTilemap.GetTile(neighbor);
+                if (neighborTile != null)
+                {
+                    cell = neighbor;
+                    tileAtCell = neighborTile;
+                    Debug.Log($"[PlayerMovement] Tìm thấy rock tile ở cell lân cận {neighbor}: {neighborTile.name}");
+                    break;
+                }
+            }
+        }
+
+        if (tileAtCell == null)
+        {
+            Debug.Log($"[PlayerMovement] TryTriggerRockMine: không tìm thấy đá quanh cell {cell}");
+            return false;
+        }
+
+        Vector3 cellCenter = rockTilemap.GetCellCenterWorld(cell);
+        Vector2 cellCenter2D = new Vector2(cellCenter.x, cellCenter.y);
+        float distance = Vector2.Distance(Position, cellCenter2D);
+        if (distance > rockInteractDistance)
+        {
+            Debug.Log($"[PlayerMovement] TryTriggerRockMine: quá xa ({distance:F2} > {rockInteractDistance})");
+            return false;
+        }
+
+        Debug.Log($"[PlayerMovement] Rock mine triggered at cell {cell} (world {cellCenter2D}). LastMoveDir={lastMoveDirection}");
+        PlayPickaxeAnimation(lastMoveDirection);
+        HandleRockMining(cell, tileAtCell);
+        return true;
+    }
+
+    private void PlayPickaxeAnimation(Vector2 direction)
+    {
+        if (anim == null)
+            return;
+
+        if (direction == Vector2.zero)
+            direction = Vector2.down;
+        else if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+            direction = new Vector2(Mathf.Sign(direction.x), 0f);
+        else
+            direction = new Vector2(0f, Mathf.Sign(direction.y));
+
+        Debug.Log($"[PlayerMovement] PlayPickaxeAnimation dir={direction}");
+
+        float pickaxeX = direction.x;
+        float pickaxeY = direction.y;
+
+        if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
+        {
+            // Flip player theo hướng đập
+            FaceDirectionInstant(direction.x);
+            pickaxeX = 1f;
+            pickaxeY = 0f;
+        }
+
+        if (!string.IsNullOrEmpty(pickaxeBlendXParam))
+            anim.SetFloat(pickaxeBlendXParam, pickaxeX);
+        if (!string.IsNullOrEmpty(pickaxeBlendYParam))
+            anim.SetFloat(pickaxeBlendYParam, pickaxeY);
+
+        // Play trực tiếp state để animation chạy ngay từ đầu
+        anim.Play("PickaxeBlend", 0, 0f);
+        Debug.Log($"[PlayerMovement] Play PickaxeBlend (PickaxeX={pickaxeX}, PickaxeY={pickaxeY})");
+    }
+
+    private void HandleRockMining(Vector3Int cell, TileBase currentTile)
+    {
+        // Tìm mapping cho tile này
+        RockMineTileMapping mapping = null;
+        foreach (var m in rockMineMappings)
+        {
+            if (m.originalTile == currentTile ||
+                (m.originalTile != null && m.originalTile.name == currentTile.name) ||
+                m.mineAnimatedTile == currentTile ||
+                (m.mineAnimatedTile != null && m.mineAnimatedTile.name == currentTile.name))
+            {
+                mapping = m;
+                break;
+            }
+        }
+
+        if (mapping == null)
+        {
+            Debug.Log($"[PlayerMovement] Không tìm thấy mapping cho rock tile {currentTile.name}");
+            return;
+        }
+
+        // Tăng số lần đập
+        if (!rockHitCounts.ContainsKey(cell))
+        {
+            rockHitCounts[cell] = 0;
+        }
+        rockHitCounts[cell]++;
+
+        int currentHits = rockHitCounts[cell];
+        Debug.Log($"[PlayerMovement] Đập đá tại {cell}: {currentHits}/{mapping.hitsRequired}");
+
+        // Play animation tile (nếu có)
+        if (mapping.mineAnimatedTile != null)
+        {
+            PlayRockMineAnimation(cell, mapping);
+        }
+
+        // Kiểm tra đã đập đủ số lần chưa
+        if (currentHits >= mapping.hitsRequired)
+        {
+            DestroyRock(cell, mapping);
+        }
+    }
+
+    private void PlayRockMineAnimation(Vector3Int cell, RockMineTileMapping mapping)
+    {
+        if (rockTilemap == null || mapping.mineAnimatedTile == null) return;
+
+        // Cancel coroutine cũ nếu đang chạy (reset animation)
+        if (activeRockAnimations.TryGetValue(cell, out Coroutine oldCoroutine))
+        {
+            if (oldCoroutine != null)
+                StopCoroutine(oldCoroutine);
+            activeRockAnimations.Remove(cell);
+        }
+
+        // Swap sang animated tile
+        rockTilemap.SetTile(cell, mapping.mineAnimatedTile);
+        rockTilemap.RefreshTile(cell);
+        Debug.Log($"[PlayerMovement] Swap rock tile -> {mapping.mineAnimatedTile.name} tại {cell}");
+
+        // Sau khi animation xong, quay về tile gốc (nếu chưa bị phá)
+        var newCoroutine = StartCoroutine(RevertRockTileAfterDelay(cell, mapping.originalTile, mapping.animationDuration));
+        activeRockAnimations[cell] = newCoroutine;
+    }
+
+    private System.Collections.IEnumerator RevertRockTileAfterDelay(Vector3Int cell, TileBase originalTile, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        // Chỉ revert nếu đá vẫn còn (chưa bị phá)
+        if (rockTilemap != null && originalTile != null && rockHitCounts.ContainsKey(cell))
+        {
+            rockTilemap.SetTile(cell, originalTile);
+            Debug.Log($"[PlayerMovement] Revert rock tile về {originalTile.name} tại {cell}");
+        }
+
+        activeRockAnimations.Remove(cell);
+    }
+
+    private void DestroyRock(Vector3Int cell, RockMineTileMapping mapping)
+    {
+        Debug.Log($"[PlayerMovement] Phá đá tại {cell}!");
+
+        // Xóa tile đá
+        rockTilemap.SetTile(cell, null);
+
+        // Reset hit count
+        rockHitCounts.Remove(cell);
+
+        // Cancel animation coroutine nếu đang chạy
+        if (activeRockAnimations.TryGetValue(cell, out Coroutine coroutine))
+        {
+            if (coroutine != null)
+                StopCoroutine(coroutine);
+            activeRockAnimations.Remove(cell);
+        }
+
+        // Drop item vào inventory
+        if (mapping.dropItem != null && player != null && player.inventory != null)
+        {
+            for (int i = 0; i < mapping.dropAmount; i++)
+            {
+                player.inventory.AddByData(mapping.dropItem);
+            }
+            Debug.Log($"[PlayerMovement] Đã thêm {mapping.dropAmount}x {mapping.dropItem.itemName} vào inventory");
+        }
+    }
+
+    #endregion
 }
