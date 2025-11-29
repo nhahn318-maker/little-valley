@@ -12,6 +12,7 @@ public class ChickenEggSpawner : MonoBehaviour
     [SerializeField] private DayAndNightManager dayNightManager;
     [SerializeField] private ChickenUnlockStorage unlockStorage;
     [SerializeField] private ItemManager itemManager;
+    [SerializeField] private ChickenSpawner chickenSpawner;
 
     [Header("Egg Settings")]
     [SerializeField] private string eggItemName = "Egg";
@@ -32,6 +33,7 @@ public class ChickenEggSpawner : MonoBehaviour
         if (!dayNightManager) dayNightManager = FindObjectOfType<DayAndNightManager>();
         if (!unlockStorage) unlockStorage = FindObjectOfType<ChickenUnlockStorage>();
         if (!itemManager) itemManager = FindObjectOfType<ItemManager>();
+        if (!chickenSpawner) chickenSpawner = FindObjectOfType<ChickenSpawner>();
 
         _saveKey = $"CHICKEN_EGG_DAY_{gameObject.GetInstanceID()}";
         _lastSpawnDay = PlayerPrefs.GetInt(_saveKey, -1);
@@ -61,10 +63,31 @@ public class ChickenEggSpawner : MonoBehaviour
         int currentDay = GetCurrentGameDay();
         if (!force && currentDay <= _lastSpawnDay) return;
 
-        int chickenCount = unlockStorage.UnlockedIds?.Count() ?? 0;
-        if (chickenCount <= 0) return;
+        var unlockedIds = unlockStorage.UnlockedIds?.ToList() ?? new List<string>();
+        if (unlockedIds.Count <= 0) return;
 
-        for (int i = 0; i < chickenCount; i++)
+        // Đếm số gà đã được cho ăn grain ngày hôm trước
+        int fedChickenCount = 0;
+        foreach (string slotId in unlockedIds)
+        {
+            ChickenFeeder feeder = GetChickenFeederBySlotId(slotId);
+            if (feeder != null && feeder.WasFedYesterday())
+            {
+                fedChickenCount++;
+            }
+        }
+
+        // Chỉ spawn trứng cho số gà đã được cho ăn grain ngày hôm trước
+        if (fedChickenCount <= 0)
+        {
+            Debug.Log("[ChickenEggSpawner] Không có gà nào được cho ăn grain ngày hôm trước, không spawn trứng.");
+            _lastSpawnDay = currentDay;
+            PlayerPrefs.SetInt(_saveKey, _lastSpawnDay);
+            PlayerPrefs.Save();
+            return;
+        }
+
+        for (int i = 0; i < fedChickenCount; i++)
         {
             Vector3 spawnPos = GetSpawnPosition(i);
             var egg = Instantiate(_eggPrefab, spawnPos, Quaternion.identity);
@@ -76,6 +99,35 @@ public class ChickenEggSpawner : MonoBehaviour
         _lastSpawnDay = currentDay;
         PlayerPrefs.SetInt(_saveKey, _lastSpawnDay);
         PlayerPrefs.Save();
+        
+        Debug.Log($"[ChickenEggSpawner] Đã spawn {fedChickenCount} trứng cho {unlockedIds.Count} gà (chỉ gà được cho ăn grain ngày hôm trước).");
+    }
+
+    /// <summary>
+    /// Tìm ChickenFeeder component dựa trên SlotId.
+    /// Tìm trong ChickenSlot có SlotId tương ứng, sau đó tìm ChickenFeeder trong children hoặc parent.
+    /// </summary>
+    private ChickenFeeder GetChickenFeederBySlotId(string slotId)
+    {
+        if (string.IsNullOrEmpty(slotId) || chickenSpawner == null) return null;
+
+        // Tìm tất cả ChickenSlot trong scene
+        ChickenSlot[] allSlots = FindObjectsOfType<ChickenSlot>();
+        foreach (var slot in allSlots)
+        {
+            if (slot != null && slot.SlotId == slotId)
+            {
+                // Tìm ChickenFeeder trong children của slot
+                ChickenFeeder feeder = slot.GetComponentInChildren<ChickenFeeder>();
+                if (feeder != null) return feeder;
+
+                // Nếu không tìm thấy trong children, tìm trong parent
+                feeder = slot.GetComponentInParent<ChickenFeeder>();
+                if (feeder != null) return feeder;
+            }
+        }
+
+        return null;
     }
 
     private void CleanupDestroyedEggs()

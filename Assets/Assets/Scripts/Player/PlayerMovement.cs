@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Tilemaps;
@@ -31,6 +32,29 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private string sickleBlendTrigger = "Sickle";
     [SerializeField] private string sickleBlendStateName = "SickleBlend";
 
+    [Header("Fishing Settings")]
+    [SerializeField] private Tilemap waterTilemap;
+    [SerializeField] private float fishingInteractDistance = 1.8f;
+    [SerializeField] private string fishingBlendXParam = "FishingX";
+    [SerializeField] private string fishingBlendYParam = "FishingY";
+    [SerializeField] private string fishingBlendStateName = "FishingBlend";
+    [SerializeField] private string fishingWaitingStateName = "WaitingFish";
+    [SerializeField, Tooltip("Tên tilemap water để tự động tìm (nếu waterTilemap chưa được gán). Ví dụ: 'Water', 'Water_Tilemap'")]
+    private string waterTilemapName = "Water";
+    [SerializeField, Tooltip("Chỉ cho phép câu cá khi đang ở state Idle này (tên state trong Animator)")]
+    private string fishingAllowedStateName = "Idle";
+    [Header("Fishing Bite Settings")]
+    [SerializeField, Tooltip("Thời gian cá cắn câu ngẫu nhiên (giây) - min")]
+    private float minBiteDelay = 2f;
+    [SerializeField, Tooltip("Thời gian cá cắn câu ngẫu nhiên (giây) - max")]
+    private float maxBiteDelay = 5f;
+    [SerializeField, Tooltip("Tên trigger trong Animator để chuyển từ WaitingFish sang Hooked")]
+    private string fishingHookedTrigger = "FishingHooked";
+    [SerializeField, Tooltip("Icon chấm than hiển thị trên đầu player khi cá cắn câu (kéo GameObject vào đây)")]
+    private GameObject fishingBiteIcon;
+    [SerializeField, Tooltip("Offset vị trí icon so với đầu player (Y offset)")]
+    private float fishingIconYOffset = 1.5f;
+
     [Header("UI Panels")]
     [SerializeField] private GameObject inventoryBackground;
     [SerializeField] private GameObject shopPanel;
@@ -51,6 +75,8 @@ public class PlayerMovement : MonoBehaviour {
     public Vector2 LastMoveDirection => lastMoveDirection;
     private float inputLockedUntil = 0f;
     private bool keyboardInputThisFrame = false;
+    private Coroutine fishingBiteRoutine;
+    private bool isWaitingForBiteClick = false; // Đang chờ click để hook
 
     void Update()
     {
@@ -77,6 +103,7 @@ public class PlayerMovement : MonoBehaviour {
         HandleMovementInput();
         HandleFlip();
         HandleAnimation();
+        UpdateFishingBiteIcon();
     }
 
     private void OnValidate()
@@ -112,12 +139,49 @@ public class PlayerMovement : MonoBehaviour {
 
     private void HandleMouseInput()
     {
+        // Right click để câu cá
+        if (Input.GetMouseButtonDown(1))
+        {
+            Debug.Log("[PlayerMovement] Right click detected");
+            if (IsPointerOverToolbar())
+            {
+                Debug.Log("[PlayerMovement] Right click bị chặn vì đang ở Toolbar.");
+                return;
+            }
+
+            if (TryTriggerFishing(Input.mousePosition))
+            {
+                CancelMouseMovement();
+                return;
+            }
+            else
+            {
+                Debug.Log("[PlayerMovement] TryTriggerFishing returned false");
+            }
+        }
+
+        // Left click cho các hành động khác
         if (Input.GetMouseButtonDown(0))
         {
             Debug.Log("[PlayerMovement] Left click detected");
             if (IsPointerOverToolbar())
             {
                 Debug.Log("[PlayerMovement] Click bị chặn vì đang ở Toolbar.");
+                CancelMouseMovement();
+                return;
+            }
+
+            // Kiểm tra click để hook cá khi đang chờ bite
+            if (isWaitingForBiteClick)
+            {
+                HandleFishingBiteClick();
+                CancelMouseMovement();
+                return;
+            }
+
+            // Nếu cầm Fishing Rod, ưu tiên fishing
+            if (IsFishingRodSelected() && TryTriggerFishing(Input.mousePosition))
+            {
                 CancelMouseMovement();
                 return;
             }
@@ -334,6 +398,18 @@ public class PlayerMovement : MonoBehaviour {
         }
 
         keyboardInputThisFrame = false;
+        
+        // Hủy fishing bite nếu player di chuyển
+        if (input.magnitude > 0.1f && isWaitingForBiteClick)
+        {
+            HideFishingBiteIcon();
+            if (fishingBiteRoutine != null)
+            {
+                StopCoroutine(fishingBiteRoutine);
+                fishingBiteRoutine = null;
+            }
+            Debug.Log("[PlayerMovement] Hủy fishing bite vì player di chuyển");
+        }
     }
 
     private void HandleFlip()
@@ -354,6 +430,22 @@ public class PlayerMovement : MonoBehaviour {
         anim.SetFloat("MoveMagnitude", input.magnitude);
         anim.SetFloat("LastMoveX", lastMoveDirection.x);
         anim.SetFloat("LastMoveY", lastMoveDirection.y);
+        
+        // Ẩn icon nếu không còn ở state WaitingFish
+        if (isWaitingForBiteClick && anim != null && anim.runtimeAnimatorController != null)
+        {
+            var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            bool isWaiting = !string.IsNullOrEmpty(fishingWaitingStateName) && stateInfo.IsName(fishingWaitingStateName);
+            if (!isWaiting)
+            {
+                HideFishingBiteIcon();
+                if (fishingBiteRoutine != null)
+                {
+                    StopCoroutine(fishingBiteRoutine);
+                    fishingBiteRoutine = null;
+                }
+            }
+        }
     }
 
     private void PlayAxeAnimation(Vector2 direction)
@@ -442,6 +534,390 @@ public class PlayerMovement : MonoBehaviour {
         // Kiểm tra tên item có phải "Sickle" không
         return itemName.Equals("Sickle", System.StringComparison.OrdinalIgnoreCase);
     }
+
+    private bool IsFishingRodSelected()
+    {
+        if (toolbar == null)
+        {
+            Debug.Log("[PlayerMovement] IsFishingRodSelected: toolbar is null");
+            return false;
+        }
+        string itemName = toolbar.GetSelectedItemName();
+        if (string.IsNullOrEmpty(itemName))
+        {
+            Debug.Log("[PlayerMovement] IsFishingRodSelected: no item selected");
+            return false;
+        }
+
+        // Chấp nhận cả "FishingRod" và "Fishing_Rod"
+        bool isFishingRod = itemName.Equals("Fishing_Rod", System.StringComparison.OrdinalIgnoreCase) ||
+                           itemName.Equals("FishingRod", System.StringComparison.OrdinalIgnoreCase);
+        Debug.Log($"[PlayerMovement] IsFishingRodSelected: itemName='{itemName}', result={isFishingRod}");
+        return isFishingRod;
+    }
+
+    #region Fishing
+
+    private bool TryTriggerFishing(Vector3 mouseScreenPosition)
+    {
+        Debug.Log("[PlayerMovement] TryTriggerFishing called");
+        
+        // Hủy fishing bite nếu đang chờ
+        if (isWaitingForBiteClick)
+        {
+            HideFishingBiteIcon();
+            if (fishingBiteRoutine != null)
+            {
+                StopCoroutine(fishingBiteRoutine);
+                fishingBiteRoutine = null;
+            }
+        }
+        
+        // Kiểm tra player có đang cầm Fishing Rod không
+        if (!IsFishingRodSelected())
+        {
+            Debug.Log("[PlayerMovement] TryTriggerFishing: Không cầm Fishing Rod");
+            return false;
+        }
+
+        // Tự động tìm water tilemap nếu chưa được gán
+        if (waterTilemap == null)
+        {
+            Debug.Log("[PlayerMovement] waterTilemap chưa được gán, đang tìm tự động...");
+            
+            // Tìm theo tên
+            if (!string.IsNullOrEmpty(waterTilemapName))
+            {
+                GameObject waterObj = GameObject.Find(waterTilemapName);
+                if (waterObj != null)
+                {
+                    waterTilemap = waterObj.GetComponent<Tilemap>();
+                    if (waterTilemap != null)
+                    {
+                        Debug.Log($"[PlayerMovement] Tìm thấy water tilemap theo tên: {waterTilemapName}");
+                    }
+                }
+            }
+            
+            // Nếu vẫn chưa tìm thấy, tìm tất cả tilemap và chọn cái có tên chứa "water"
+            if (waterTilemap == null)
+            {
+                Tilemap[] allTilemaps = FindObjectsOfType<Tilemap>();
+                foreach (var tm in allTilemaps)
+                {
+                    if (tm != null && tm.name.ToLower().Contains("water"))
+                    {
+                        waterTilemap = tm;
+                        Debug.Log($"[PlayerMovement] Tìm thấy water tilemap: {tm.name}");
+                        break;
+                    }
+                }
+            }
+            
+            if (waterTilemap == null)
+            {
+                Debug.LogWarning("[PlayerMovement] TryTriggerFishing failed: Không tìm thấy water tilemap. Hãy gán vào Inspector hoặc đặt tên tilemap chứa 'water'.");
+                return false;
+            }
+        }
+
+            if (anim == null)
+        {
+            Debug.LogWarning("[PlayerMovement] TryTriggerFishing failed: animator null.");
+            return false;
+        }
+
+        // Chỉ cho phép câu cá khi đang ở state Idle (hoặc state được cấu hình)
+        if (!string.IsNullOrEmpty(fishingAllowedStateName))
+        {
+            var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            if (!stateInfo.IsName(fishingAllowedStateName))
+            {
+                Debug.Log($"[PlayerMovement] TryTriggerFishing: chỉ cho phép khi đang ở state '{fishingAllowedStateName}', hiện tại không phải Idle.");
+                return false;
+            }
+        }
+
+        var cam = Camera.main;
+        if (cam == null)
+        {
+            Debug.LogWarning("[PlayerMovement] TryTriggerFishing failed: Camera.main null.");
+            return false;
+        }
+
+        var worldPos = cam.ScreenToWorldPoint(mouseScreenPosition);
+        worldPos.z = 0f;
+
+        Vector3Int cell = waterTilemap.WorldToCell(worldPos);
+        var tileAtCell = waterTilemap.GetTile(cell);
+
+        // Nếu cell click không có tile, tìm trong vùng lân cận
+        if (tileAtCell == null)
+        {
+            Vector3Int[] searchArea = new Vector3Int[] {
+                cell + Vector3Int.up,
+                cell + Vector3Int.down,
+                cell + Vector3Int.left,
+                cell + Vector3Int.right,
+                cell + new Vector3Int(1, 1, 0),
+                cell + new Vector3Int(-1, 1, 0),
+                cell + new Vector3Int(1, -1, 0),
+                cell + new Vector3Int(-1, -1, 0)
+            };
+
+            foreach (var neighbor in searchArea)
+            {
+                var neighborTile = waterTilemap.GetTile(neighbor);
+                if (neighborTile != null)
+                {
+                    cell = neighbor;
+                    tileAtCell = neighborTile;
+                    Debug.Log($"[PlayerMovement] Tìm thấy water tile ở cell lân cận {neighbor}: {neighborTile.name}");
+                    break;
+                }
+            }
+        }
+
+        if (tileAtCell == null)
+        {
+            Debug.Log($"[PlayerMovement] TryTriggerFishing: không tìm thấy nước quanh cell {cell}. World pos: {worldPos}");
+            return false;
+        }
+
+        Debug.Log($"[PlayerMovement] Tìm thấy water tile: {tileAtCell.name} tại cell {cell}");
+
+        Vector3 cellCenter = waterTilemap.GetCellCenterWorld(cell);
+        Vector2 cellCenter2D = new Vector2(cellCenter.x, cellCenter.y);
+        float distance = Vector2.Distance(Position, cellCenter2D);
+        Debug.Log($"[PlayerMovement] Khoảng cách đến water: {distance:F2}, limit: {fishingInteractDistance}");
+        
+        if (distance > fishingInteractDistance)
+        {
+            Debug.Log($"[PlayerMovement] TryTriggerFishing: quá xa ({distance:F2} > {fishingInteractDistance})");
+            return false;
+        }
+
+        // Tính hướng từ player đến vị trí click (không di chuyển player)
+        Vector2 directionFromPlayer = (cellCenter2D - Position).normalized;
+        if (directionFromPlayer == Vector2.zero)
+        {
+            directionFromPlayer = lastMoveDirection;
+        }
+
+        Debug.Log($"[PlayerMovement] Fishing triggered at cell {cell} (world {cellCenter2D}). Direction={directionFromPlayer}, Player pos: {Position}");
+
+        // Play fishing animation với hướng từ player đến click
+        PlayFishingAnimation(directionFromPlayer);
+        
+        // Bắt đầu coroutine chờ cá cắn câu (hiện icon sau 2-5s)
+        if (fishingBiteRoutine != null)
+        {
+            StopCoroutine(fishingBiteRoutine);
+        }
+        fishingBiteRoutine = StartCoroutine(WaitForFishBite());
+        
+        return true;
+    }
+
+    private void PlayFishingAnimation(Vector2 direction)
+    {
+        if (anim == null)
+            return;
+
+        if (direction == Vector2.zero)
+            direction = Vector2.down;
+        else if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+            direction = new Vector2(Mathf.Sign(direction.x), 0f);
+        else
+            direction = new Vector2(0f, Mathf.Sign(direction.y));
+
+        Debug.Log($"[PlayerMovement] PlayFishingAnimation dir={direction}");
+
+        float fishingX = direction.x;
+        float fishingY = direction.y;
+
+        // Xử lý cho 3 hướng: Up, Down, Side (Left/Right dùng chung)
+        if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
+        {
+            // Hướng ngang (Left hoặc Right) -> dùng Side animation
+            FaceDirectionInstant(direction.x);
+            fishingX = 1f; // Side animation (dùng cho cả left và right, mirror sẽ xử lý)
+            fishingY = 0f;
+        }
+        else if (direction.y > 0)
+        {
+            // Hướng lên -> Up animation
+            fishingX = 0f;
+            fishingY = 1f;
+        }
+        else
+        {
+            // Hướng xuống -> Down animation
+            fishingX = 0f;
+            fishingY = -1f;
+        }
+
+        if (!string.IsNullOrEmpty(fishingBlendXParam))
+            anim.SetFloat(fishingBlendXParam, fishingX);
+        if (!string.IsNullOrEmpty(fishingBlendYParam))
+            anim.SetFloat(fishingBlendYParam, fishingY);
+
+        // Play casting animation (FishingBlend)
+        if (!string.IsNullOrEmpty(fishingBlendStateName))
+        {
+            // Kiểm tra xem state có tồn tại không
+            bool stateExists = false;
+            if (anim != null && anim.runtimeAnimatorController != null)
+            {
+                foreach (var state in anim.runtimeAnimatorController.animationClips)
+                {
+                    // Không thể check state name trực tiếp, nhưng có thể thử play
+                }
+            }
+            
+            try
+            {
+                anim.Play(fishingBlendStateName, 0, 0f);
+                Debug.Log($"[PlayerMovement] ✅ Đã play {fishingBlendStateName} (FishingX={fishingX}, FishingY={fishingY})");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"[PlayerMovement] ❌ Không tìm thấy animation state '{fishingBlendStateName}'. Hãy tạo state này trong Animator. Lỗi: {e.Message}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[PlayerMovement] fishingBlendStateName chưa được set!");
+        }
+    }
+
+    private IEnumerator WaitForFishBite()
+    {
+        // Delay ngẫu nhiên từ minBiteDelay đến maxBiteDelay
+        float delay = Random.Range(minBiteDelay, maxBiteDelay);
+        Debug.Log($"[PlayerMovement] Fishing: chờ cá cắn câu trong {delay:F2}s");
+        yield return new WaitForSeconds(delay);
+
+        // Kiểm tra vẫn đang ở state WaitingFish
+        if (anim == null)
+            yield break;
+
+        var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+        bool isWaiting = !string.IsNullOrEmpty(fishingWaitingStateName) && stateInfo.IsName(fishingWaitingStateName);
+        if (!isWaiting)
+        {
+            Debug.Log("[PlayerMovement] Fish bite bị hủy vì không còn ở state WaitingFish");
+            yield break;
+        }
+
+        // Hiện icon chấm than trên đầu player
+        ShowFishingBiteIcon();
+        isWaitingForBiteClick = true;
+        Debug.Log("[PlayerMovement] Fish bite! Hiện icon, chờ click để hook");
+
+        fishingBiteRoutine = null;
+    }
+
+    private void ShowFishingBiteIcon()
+    {
+        if (fishingBiteIcon != null)
+        {
+            fishingBiteIcon.SetActive(true);
+            UpdateFishingBiteIcon();
+        }
+    }
+
+    private void HideFishingBiteIcon()
+    {
+        if (fishingBiteIcon != null)
+        {
+            fishingBiteIcon.SetActive(false);
+        }
+        isWaitingForBiteClick = false;
+    }
+
+    private void UpdateFishingBiteIcon()
+    {
+        if (fishingBiteIcon != null && fishingBiteIcon.activeSelf)
+        {
+            // Đặt icon trên đầu player
+            Vector3 iconPos = transform.position;
+            iconPos.y += fishingIconYOffset;
+            fishingBiteIcon.transform.position = iconPos;
+        }
+    }
+
+    private void HandleFishingBiteClick()
+    {
+        if (!isWaitingForBiteClick)
+            return;
+
+        Debug.Log("[PlayerMovement] Click để hook cá!");
+
+        // Ẩn icon
+        HideFishingBiteIcon();
+
+        // Kiểm tra vẫn đang ở state WaitingFish
+        if (anim == null)
+            return;
+
+        var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+        bool isWaiting = !string.IsNullOrEmpty(fishingWaitingStateName) && stateInfo.IsName(fishingWaitingStateName);
+        if (!isWaiting)
+        {
+            Debug.Log("[PlayerMovement] Không thể hook vì không còn ở state WaitingFish");
+            return;
+        }
+
+        // Trigger FishingHooked animation
+        if (string.IsNullOrEmpty(fishingHookedTrigger))
+        {
+            Debug.LogWarning("[PlayerMovement] ⚠️ fishingHookedTrigger chưa được set trong Inspector.");
+            return;
+        }
+
+        // Debug: Liệt kê tất cả parameters để tìm trigger
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            Debug.Log($"[PlayerMovement] 🔍 Đang tìm trigger '{fishingHookedTrigger}'. Danh sách TẤT CẢ parameters:");
+            bool foundTrigger = false;
+            string allTriggerNames = "";
+            foreach (var param in anim.parameters)
+            {
+                bool isMatch = param.name.Equals(fishingHookedTrigger, System.StringComparison.Ordinal);
+                string matchMark = isMatch ? " ✅ MATCH!" : "";
+                Debug.Log($"  - Parameter: '{param.name}' (Type: {param.type}){matchMark}");
+                if (param.type == UnityEngine.AnimatorControllerParameterType.Trigger)
+                {
+                    if (allTriggerNames.Length > 0) allTriggerNames += ", ";
+                    allTriggerNames += $"'{param.name}'";
+                    if (isMatch)
+                    {
+                        foundTrigger = true;
+                    }
+                }
+            }
+            
+            if (!foundTrigger)
+            {
+                Debug.LogError($"[PlayerMovement] ❌ KHÔNG TÌM THẤY trigger '{fishingHookedTrigger}' trong Animator!");
+                Debug.LogError($"[PlayerMovement] Các trigger có sẵn: {allTriggerNames}");
+                Debug.LogError($"[PlayerMovement] ⚠️ Hãy:\n" +
+                             $"1. Mở Animator Controller của Player\n" +
+                             $"2. Tab Parameters → Click '+' → Chọn 'Trigger'\n" +
+                             $"3. Đặt tên CHÍNH XÁC: '{fishingHookedTrigger}' (không có khoảng trắng, đúng chữ hoa/thường)\n" +
+                             $"4. Save Animator Controller (Ctrl+S)\n" +
+                             $"5. Kiểm tra lại tên trong Inspector của PlayerMovement");
+                return;
+            }
+        }
+
+        // Set trigger (đã verify tồn tại)
+        anim.SetTrigger(fishingHookedTrigger);
+        Debug.Log($"[PlayerMovement] ✅ Đã set trigger '{fishingHookedTrigger}' để chuyển sang Hooked state");
+    }
+
+    #endregion
 
     #region Rock Mining
 
@@ -536,7 +1012,7 @@ public class PlayerMovement : MonoBehaviour {
     private void PlayPickaxeAnimation(Vector2 direction)
     {
         if (anim == null)
-            return;
+                return;
 
         if (direction == Vector2.zero)
             direction = Vector2.down;
@@ -571,7 +1047,7 @@ public class PlayerMovement : MonoBehaviour {
     public void PlaySickleAnimation(Vector2 direction)
     {
         if (anim == null)
-            return;
+                return;
 
         if (direction == Vector2.zero)
             direction = Vector2.down;
@@ -624,12 +1100,29 @@ public class PlayerMovement : MonoBehaviour {
     /// </summary>
     private bool HasAnimatorParameter(string paramName)
     {
-        if (anim == null || anim.runtimeAnimatorController == null) return false;
+        if (anim == null || anim.runtimeAnimatorController == null)
+        {
+            Debug.LogWarning("[PlayerMovement] HasAnimatorParameter: anim hoặc runtimeAnimatorController null");
+            return false;
+        }
+        
+        if (string.IsNullOrEmpty(paramName))
+        {
+            Debug.LogWarning("[PlayerMovement] HasAnimatorParameter: paramName null hoặc empty");
+            return false;
+        }
         
         foreach (var param in anim.parameters)
         {
-            if (param.name == paramName) return true;
+            // So sánh case-sensitive
+            if (param.name.Equals(paramName, System.StringComparison.Ordinal))
+            {
+                Debug.Log($"[PlayerMovement] Tìm thấy parameter '{paramName}' (Type: {param.type})");
+                return true;
+            }
         }
+        
+        Debug.LogWarning($"[PlayerMovement] Không tìm thấy parameter '{paramName}' trong Animator. Tổng số parameters: {anim.parameters.Length}");
         return false;
     }
 

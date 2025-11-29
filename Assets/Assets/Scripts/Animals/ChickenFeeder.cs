@@ -148,6 +148,27 @@ public class ChickenFeeder : MonoBehaviour
         Debug.Log($"[ChickenFeeder] Đã cho {name} ăn Grain! Ngày: {currentDay}");
     }
 
+    /// <summary>
+    /// Kiểm tra xem gà có được cho ăn grain ngày hôm trước không.
+    /// Chỉ cho phép spawn trứng nếu đã cho ăn đúng ngày hôm trước (không phải cùng ngày).
+    /// </summary>
+    public bool WasFedYesterday()
+    {
+        if (_lastFedDay < 0) return false;
+        int currentDay = GetCurrentGameDay();
+        // Gà được cho ăn ngày hôm trước nếu _lastFedDay == currentDay - 1
+        // Không cho phép spawn trứng nếu cho ăn cùng ngày
+        return _lastFedDay == currentDay - 1;
+    }
+
+    /// <summary>
+    /// Lấy ngày cho ăn lần cuối.
+    /// </summary>
+    public int GetLastFedDay()
+    {
+        return _lastFedDay;
+    }
+
     private bool HasGrainInInventory()
     {
         if (player?.inventory == null) return false;
