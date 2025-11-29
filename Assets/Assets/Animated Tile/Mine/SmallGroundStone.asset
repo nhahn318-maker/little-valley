@@ -15,8 +15,8 @@ MonoBehaviour:
   m_AnimatedSprites:
   - {fileID: 1414192621, guid: 6ece79a29aff2544eb80d20ae7f6e66c, type: 3}
   - {fileID: 1838073536, guid: 6ece79a29aff2544eb80d20ae7f6e66c, type: 3}
-  m_MinSpeed: 3.33
-  m_MaxSpeed: 3.33
+  m_MinSpeed: 4
+  m_MaxSpeed: 4
   m_AnimationStartTime: 0
   m_AnimationStartFrame: 0
   m_TileColliderType: 1

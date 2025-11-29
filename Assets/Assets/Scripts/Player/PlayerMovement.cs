@@ -4,17 +4,6 @@ using UnityEngine.EventSystems;
 using UnityEngine.Tilemaps;
 
 [System.Serializable]
-public class TreeChopTileMapping
-{
-    [Tooltip("Tile gốc của cây (tile bình thường)")]
-    public TileBase originalTile;
-    [Tooltip("Animated tile khi cây bị chặt")]
-    public TileBase chopAnimatedTile;
-    [Tooltip("Thời gian animation chạy (giây), sau đó quay về tile gốc")]
-    public float animationDuration = 0.5f;
-}
-
-[System.Serializable]
 public class RockMineTileMapping
 {
     [Tooltip("Tile đá gốc (tile bình thường)")]
@@ -44,17 +33,19 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private string axeBlendXParam = "AxeX";
     [SerializeField] private string axeBlendYParam = "AxeY";
     [SerializeField] private Toolbar_UI toolbar;
-    [Tooltip("Map từ tile gốc sang animated tile khi chặt")]
-    [SerializeField] private List<TreeChopTileMapping> treeChopMappings = new List<TreeChopTileMapping>();
+    [SerializeField] private TreeManager treeManager;
 
     [Header("Rock Mine Settings")]
     [SerializeField] private Tilemap rockTilemap;
     [SerializeField] private float rockInteractDistance = 1.8f;
     [SerializeField] private string pickaxeBlendXParam = "PickaxeX";
     [SerializeField] private string pickaxeBlendYParam = "PickaxeY";
+    [SerializeField, Tooltip("Duration của pickaxe animation (giây). Nếu = 0 sẽ tự động lấy từ Animator. Mặc định 0.75s")]
+    private float pickaxeAnimationDuration = 0.75f;
     [Tooltip("Map từ tile gốc sang animated tile khi đập")]
     [SerializeField] private List<RockMineTileMapping> rockMineMappings = new List<RockMineTileMapping>();
     [SerializeField] private Player player;
+    [SerializeField] private ItemManager itemManager;
 
     [Header("UI Panels")]
     [SerializeField] private GameObject inventoryBackground;
@@ -248,7 +239,17 @@ public class PlayerMovement : MonoBehaviour {
 
         Debug.Log($"[PlayerMovement] Tree chop triggered at cell {cell} (world {cellCenter2D}). LastMoveDir={lastMoveDirection}");
         PlayAxeAnimation(lastMoveDirection);
-        PlayTreeChopAnimation(cell, tileAtCell);
+        
+        // Gọi TreeManager để xử lý
+        if (treeManager != null)
+        {
+            treeManager.HandleTreeChop(cell, tileAtCell);
+        }
+        else
+        {
+            Debug.LogWarning("[PlayerMovement] TreeManager chưa được gán!");
+        }
+        
         return true;
     }
 
@@ -448,69 +449,9 @@ public class PlayerMovement : MonoBehaviour {
         return itemName.Equals("Pickaxe", System.StringComparison.OrdinalIgnoreCase);
     }
 
-    // Lưu coroutine đang chạy cho mỗi cell để có thể cancel khi chặt liên tục
-    private Dictionary<Vector3Int, Coroutine> activeTreeAnimations = new Dictionary<Vector3Int, Coroutine>();
-
     // Rock mining - lưu số lần đập và coroutine cho mỗi cell
     private Dictionary<Vector3Int, int> rockHitCounts = new Dictionary<Vector3Int, int>();
     private Dictionary<Vector3Int, Coroutine> activeRockAnimations = new Dictionary<Vector3Int, Coroutine>();
-
-    private void PlayTreeChopAnimation(Vector3Int cell, TileBase currentTile)
-    {
-        if (forestTreeTilemap == null) return;
-
-        // Tìm mapping cho tile này (có thể là original hoặc animated tile đang chạy)
-        TreeChopTileMapping mapping = null;
-        foreach (var m in treeChopMappings)
-        {
-            if (m.originalTile == currentTile || 
-                (m.originalTile != null && m.originalTile.name == currentTile.name) ||
-                m.chopAnimatedTile == currentTile ||
-                (m.chopAnimatedTile != null && m.chopAnimatedTile.name == currentTile.name))
-            {
-                mapping = m;
-                break;
-            }
-        }
-
-        if (mapping == null || mapping.chopAnimatedTile == null)
-        {
-            Debug.Log($"[PlayerMovement] Không tìm thấy animated tile cho {currentTile.name}");
-            return;
-        }
-
-        // Cancel coroutine cũ nếu đang chạy (reset animation)
-        if (activeTreeAnimations.TryGetValue(cell, out Coroutine oldCoroutine))
-        {
-            if (oldCoroutine != null)
-                StopCoroutine(oldCoroutine);
-            activeTreeAnimations.Remove(cell);
-        }
-
-        // Swap sang animated tile (set lại để reset animation từ đầu)
-        forestTreeTilemap.SetTile(cell, mapping.chopAnimatedTile);
-        // Refresh tile để force reset animation
-        forestTreeTilemap.RefreshTile(cell);
-        Debug.Log($"[PlayerMovement] Swap/Reset tile -> {mapping.chopAnimatedTile.name} tại {cell}");
-
-        // Sau khi animation xong, quay về tile gốc
-        var newCoroutine = StartCoroutine(RevertTreeTileAfterDelay(cell, mapping.originalTile, mapping.animationDuration));
-        activeTreeAnimations[cell] = newCoroutine;
-    }
-
-    private System.Collections.IEnumerator RevertTreeTileAfterDelay(Vector3Int cell, TileBase originalTile, float delay)
-    {
-        yield return new WaitForSeconds(delay);
-        
-        if (forestTreeTilemap != null && originalTile != null)
-        {
-            forestTreeTilemap.SetTile(cell, originalTile);
-            Debug.Log($"[PlayerMovement] Revert tile về {originalTile.name} tại {cell}");
-        }
-
-        // Xóa khỏi dictionary
-        activeTreeAnimations.Remove(cell);
-    }
 
     #region Rock Mining
 
@@ -689,9 +630,47 @@ public class PlayerMovement : MonoBehaviour {
         rockTilemap.RefreshTile(cell);
         Debug.Log($"[PlayerMovement] Swap rock tile -> {mapping.mineAnimatedTile.name} tại {cell}");
 
+        // Lấy duration của pickaxe animation để đồng bộ
+        float animationDuration = GetPickaxeAnimationDuration();
+        
         // Sau khi animation xong, quay về tile gốc (nếu chưa bị phá)
-        var newCoroutine = StartCoroutine(RevertRockTileAfterDelay(cell, mapping.originalTile, mapping.animationDuration));
+        var newCoroutine = StartCoroutine(RevertRockTileAfterDelay(cell, mapping.originalTile, animationDuration));
         activeRockAnimations[cell] = newCoroutine;
+    }
+
+    /// <summary>
+    /// Lấy duration của pickaxe animation để đồng bộ với rock tile animation
+    /// </summary>
+    private float GetPickaxeAnimationDuration()
+    {
+        // Nếu đã set manual duration thì dùng nó
+        if (pickaxeAnimationDuration > 0f)
+        {
+            return pickaxeAnimationDuration;
+        }
+
+        // Nếu không, thử lấy từ Animator
+        if (anim != null)
+        {
+            // Lấy clip "PickaxeBlend" từ Animator
+            RuntimeAnimatorController ac = anim.runtimeAnimatorController;
+            if (ac != null)
+            {
+                foreach (AnimationClip clip in ac.animationClips)
+                {
+                    if (clip != null && clip.name.Contains("Pickaxe"))
+                    {
+                        float duration = clip.length;
+                        Debug.Log($"[PlayerMovement] Tìm thấy pickaxe animation clip '{clip.name}' với duration {duration}s");
+                        return duration;
+                    }
+                }
+            }
+        }
+
+        // Fallback về giá trị mặc định
+        Debug.LogWarning("[PlayerMovement] Không tìm thấy pickaxe animation duration, dùng giá trị mặc định 0.75s");
+        return 0.75f;
     }
 
     private System.Collections.IEnumerator RevertRockTileAfterDelay(Vector3Int cell, TileBase originalTile, float delay)
@@ -726,16 +705,66 @@ public class PlayerMovement : MonoBehaviour {
             activeRockAnimations.Remove(cell);
         }
 
-        // Drop item vào inventory
-        if (mapping.dropItem != null && player != null && player.inventory != null)
+        // Spawn item trong scene để player nhặt
+        if (mapping.dropItem != null)
         {
+            // Tìm ItemManager nếu chưa có (tự động tìm trong scene)
+            if (itemManager == null)
+            {
+                itemManager = FindObjectOfType<ItemManager>();
+                // Hoặc thử lấy từ GameManager nếu có
+                if (itemManager == null && GameManager.instance != null)
+                    itemManager = GameManager.instance.itemManager;
+            }
+
+            if (itemManager == null)
+            {
+                Debug.LogWarning("[PlayerMovement] Không tìm thấy ItemManager trong scene, không thể spawn item!");
+                return;
+            }
+
+            // Lấy item prefab từ ItemManager
+            Item itemPrefab = itemManager.GetItemByName(mapping.dropItem.itemName);
+            if (itemPrefab == null)
+            {
+                Debug.LogWarning($"[PlayerMovement] Không tìm thấy Item prefab cho '{mapping.dropItem.itemName}' trong ItemManager!");
+                return;
+            }
+
+            // Kiểm tra item prefab có Collectable component không
+            if (itemPrefab.GetComponent<Collectable>() == null)
+            {
+                Debug.LogWarning($"[PlayerMovement] Item prefab '{mapping.dropItem.itemName}' không có Collectable component, player sẽ không nhặt được!");
+            }
+
+            // Lấy vị trí world của cell
+            Vector3 cellWorldPos = rockTilemap.GetCellCenterWorld(cell);
+
+            // Spawn từng item
             for (int i = 0; i < mapping.dropAmount; i++)
             {
-                player.inventory.AddByData(mapping.dropItem);
+                // Tạo offset ngẫu nhiên để item không spawn chồng lên nhau (giảm từ 0.5f xuống 0.2f)
+                Vector3 spawnOffset = Random.insideUnitCircle * 0.2f;
+                Vector3 spawnPosition = cellWorldPos + spawnOffset;
+
+                // Instantiate item
+                Item spawnedItem = Instantiate(itemPrefab, spawnPosition, Quaternion.identity);
+
+                // Giảm kích thước item khi drop
+                spawnedItem.transform.localScale = Vector3.one * 0.7f;
+
+                // Thêm lực để item bay ra xung quanh (giảm từ 2f xuống 0.5f)
+                if (spawnedItem.rb != null)
+                {
+                    Vector2 forceDirection = spawnOffset.normalized;
+                    spawnedItem.rb.AddForce(forceDirection * 0.5f, ForceMode2D.Impulse);
+                }
+
+                Debug.Log($"[PlayerMovement] Đã spawn {mapping.dropItem.itemName} tại {spawnPosition}");
             }
-            Debug.Log($"[PlayerMovement] Đã thêm {mapping.dropAmount}x {mapping.dropItem.itemName} vào inventory");
         }
     }
+
 
     #endregion
 }

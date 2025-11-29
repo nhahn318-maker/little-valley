@@ -22,6 +22,9 @@ public class Player : MonoBehaviour
 
         Item dropItem = Instantiate(item, spawnLocation + spawnOffset, Quaternion.identity);
 
+        // Giảm kích thước item khi drop
+        dropItem.transform.localScale = Vector3.one * 0.7f;
+
         dropItem.rb.AddForce(spawnOffset * .2f, ForceMode2D.Impulse);
     }    
 

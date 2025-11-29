@@ -1,0 +1,153 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &6087357767204304801
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Size.x
+      value: 0.7878761
+      objectReference: {fileID: 0}
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Size.y
+      value: 0.7867193
+      objectReference: {fileID: 0}
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Offset.x
+      value: -0.03331518
+      objectReference: {fileID: 0}
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Offset.y
+      value: -0.06616616
+      objectReference: {fileID: 0}
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_SpriteTilingProperty.oldSize.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 293995529060138504, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: data
+      value: 
+      objectReference: {fileID: 11400000, guid: f356c4531b9ce2e4bb97c272e52914f9, type: 2}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1.56
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1648085330257312674, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2748929776246424026, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: icon
+      value: 
+      objectReference: {fileID: 2112260201, guid: 9ca932b72617b5d4ca292c57182f47ce, type: 3}
+    - target: {fileID: 3970995836061594106, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: -1580033032, guid: 35a3f53f64ba94e428698d9f20540889, type: 3}
+    - target: {fileID: 7146861333102068658, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      propertyPath: m_Name
+      value: Wood
+      objectReference: {fileID: 0}
+    m_RemovedComponents:
+    - {fileID: 125561643413315421, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7146861333102068658, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5928617637214856038}
+  m_SourcePrefab: {fileID: 100100000, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+--- !u!1 &3986920590835151891 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7146861333102068658, guid: 95f4ce072085f7e469fd68e2727ed127, type: 3}
+  m_PrefabInstance: {fileID: 6087357767204304801}
+  m_PrefabAsset: {fileID: 0}
+--- !u!68 &5928617637214856038
+EdgeCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3986920590835151891}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0, y: 0}
+  m_EdgeRadius: 0
+  m_Points:
+  - {x: -0.0130004585, y: 0.36731327}
+  - {x: -0.006438002, y: 0.39081657}
+  - {x: 0.26125544, y: 0.38807976}
+  - {x: 0.45308623, y: 0.18995655}
+  - {x: 0.44882888, y: -0.0068889856}
+  - {x: 0.0038576424, y: -0.44905794}
+  - {x: -0.32417935, y: -0.4481249}
+  - {x: -0.46087247, y: -0.3114655}
+  - {x: -0.44405082, y: -0.08014166}
+  - {x: -0.020016603, y: 0.38382185}
+  m_AdjacentStartPoint: {x: 0, y: 0}
+  m_AdjacentEndPoint: {x: 0, y: 0}
+  m_UseAdjacentStartPoint: 0
+  m_UseAdjacentEndPoint: 0

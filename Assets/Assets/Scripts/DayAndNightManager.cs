@@ -19,14 +19,44 @@ public class DayAndNightManager : MonoBehaviour {
     [Header("Season")]
     [SerializeField] private SeasonManager seasonManager;
 
+    [Header("Debug - Time Offset")]
+    [Tooltip("Offset thời gian để skip ngày (chỉ dùng khi test). Đơn vị: giây game")]
+    private double _timeOffsetSeconds = 0;
+
     /// <summary>
-    /// GameTime tuyệt đối (giây) = UnixNow (giây) * dayMultiplayer.
+    /// GameTime tuyệt đối (giây) = UnixNow (giây) * dayMultiplayer + offset.
     /// Dùng giá trị này để đo chênh lệch thời gian trong game, bền vững qua phiên chơi.
     /// </summary>
     public double GetGameSecondsAbsolute()
     {
         long unixNow = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        return unixNow * (double)dayMultiplayer;
+        return (unixNow * (double)dayMultiplayer) + _timeOffsetSeconds;
+    }
+
+    /// <summary>
+    /// Debug: Skip thêm số giây game (dùng để skip ngày khi test)
+    /// </summary>
+    public void SkipGameSeconds(double seconds)
+    {
+        _timeOffsetSeconds += seconds;
+        Debug.Log($"[DayAndNightManager] Đã skip {seconds} giây game. Tổng offset: {_timeOffsetSeconds} giây");
+    }
+
+    /// <summary>
+    /// Debug: Skip 1 ngày game (86400 giây)
+    /// </summary>
+    public void SkipOneDay()
+    {
+        SkipGameSeconds(86400.0);
+    }
+
+    /// <summary>
+    /// Debug: Reset time offset về 0
+    /// </summary>
+    public void ResetTimeOffset()
+    {
+        _timeOffsetSeconds = 0;
+        Debug.Log("[DayAndNightManager] Đã reset time offset về 0");
     }
 
     /// <summary>

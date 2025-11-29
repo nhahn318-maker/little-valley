@@ -68,6 +68,8 @@ public class ChickenEggSpawner : MonoBehaviour
         {
             Vector3 spawnPos = GetSpawnPosition(i);
             var egg = Instantiate(_eggPrefab, spawnPos, Quaternion.identity);
+            // Giảm kích thước item khi spawn
+            egg.transform.localScale = Vector3.one * 0.7f;
             _spawnedEggs.Add(egg);
         }
 
