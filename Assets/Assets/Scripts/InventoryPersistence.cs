@@ -17,7 +17,7 @@ public class InventoryPersistence : MonoBehaviour {
     [SerializeField] private FirebaseDatabaseManager databaseManager;
 
     [Header("Fallback Item Database (kéo ItemData vào đây)")]
-    [Tooltip("Kéo tất cả ItemData có thể xuất hiện trong inventory (Axe, Hoe, Pickaxe, Watering_Can, Beetroot, Beetroot_Seeds, Cabbage_Seeds, Tomato_Seeds, Watermelon_Seeds, Cabbage, Tomato, Watermelon, ...)")]
+    [Tooltip("Kéo tất cả ItemData có thể xuất hiện trong inventory (Axe, Hoe, Pickaxe, Sickle, Watering_Can, Beetroot, Beetroot_Seeds, Cabbage_Seeds, Tomato_Seeds, Watermelon_Seeds, Cabbage, Tomato, Watermelon, ...)")]
     [SerializeField] private List<ItemData> itemDatabase;
 
     [Header("Starter Kit (kéo/điền ở Inspector)")]
@@ -28,6 +28,7 @@ public class InventoryPersistence : MonoBehaviour {
         new StarterItem{ itemName = "Pickaxe",        count = 1 },
         new StarterItem{ itemName = "Hoe",            count = 1 },
         new StarterItem{ itemName = "Axe",            count = 1 },
+        new StarterItem{ itemName = "Sickle",         count = 1 },
         // Thêm seed nếu muốn cấp sẵn:
         // new StarterItem{ itemName = "Beetroot_Seeds",   count = 5 },
         // new StarterItem{ itemName = "Cabbage_Seeds",    count = 5 },

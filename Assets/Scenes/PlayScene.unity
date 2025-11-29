@@ -68631,6 +68631,39 @@ MonoBehaviour:
   textInfo: {fileID: 0}
   toggleKey: 282
   autoFindReferences: 1
+--- !u!1 &420219176
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 420219177}
+  m_Layer: 0
+  m_Name: EnviromentManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &420219177
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 420219176}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -26.727028, y: -3.7367725, z: 0.661426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2076814761}
+  - {fileID: 2013837705}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &444418381
 GameObject:
   m_ObjectHideFlags: 0
@@ -94983,6 +95016,7 @@ MonoBehaviour:
   - {fileID: 5795808103941523881, guid: 95ada3855f1d76d4886d0aa9f340e9cb, type: 3}
   - {fileID: 5795808103941523881, guid: 15371e3119cc5734b8935aca447c2898, type: 3}
   - {fileID: 5795808103941523881, guid: 4b55a439c51b65749a7b4d821f8bd104, type: 3}
+  - {fileID: 293995529060138504, guid: f91282a8e338d9142860a244f6a678fb, type: 3}
 --- !u!114 &973275641
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -121362,16 +121396,9 @@ MonoBehaviour:
   rockInteractDistance: 1.8
   pickaxeBlendXParam: PickaxeX
   pickaxeBlendYParam: PickaxeY
-  pickaxeAnimationDuration: 0.75
-  rockMineMappings:
-  - originalTile: {fileID: 11400000, guid: f6aa9c35230937149bae2b65e4a6663b, type: 2}
-    mineAnimatedTile: {fileID: 11400000, guid: 48020404955d57f4895647171bea5f3a, type: 2}
-    animationDuration: 0.6
-    hitsRequired: 5
-    dropItem: {fileID: 11400000, guid: 60c00acb74fb75340a6f82d7b21ffb5e, type: 2}
-    dropAmount: 1
-  player: {fileID: 1229209947}
-  itemManager: {fileID: 973275640}
+  rockManager: {fileID: 2013837706}
+  sickleBlendXParam: SickleX
+  sickleBlendYParam: SickleY
   inventoryBackground: {fileID: 1576259025}
   shopPanel: {fileID: 336324760}
   shopCropPanel: {fileID: 1292773742}
@@ -121441,6 +121468,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 938c7803c6a1a5843bd5eca659dc6f87, type: 2}
   - {fileID: 11400000, guid: aa15a9dc55957974dad08643b5f1b040, type: 2}
   - {fileID: 11400000, guid: ea547b561c747194cb14bb8fa14d20fc, type: 2}
+  - {fileID: 11400000, guid: 65c92d0675a4d9041942271d5c6ddaff, type: 2}
   beetrootData: {fileID: 11400000, guid: 89ac4b216fa2fea4586f4cc2361e019d, type: 2}
   cabbageData: {fileID: 11400000, guid: 80cd3b74c7d44464eaa6d1df98e6e1d4, type: 2}
   tomatoData: {fileID: 11400000, guid: 8253128ab88c50a449987e5e94b7f35b, type: 2}
@@ -121547,6 +121575,8 @@ MonoBehaviour:
   - itemName: Hoe
     count: 1
   - itemName: Axe
+    count: 1
+  - itemName: Sickle
     count: 1
 --- !u!114 &1229209950
 MonoBehaviour:
@@ -124662,6 +124692,16 @@ Tilemap:
   m_GameObject: {fileID: 1327834457}
   m_Enabled: 1
   m_Tiles:
+  - first: {x: 2, y: -5, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileIndex: 1
+      m_TileSpriteIndex: 1
+      m_TileMatrixIndex: 0
+      m_TileColorIndex: 0
+      m_TileObjectToInstantiateIndex: 65535
+      dummyAlignment: 0
+      m_AllTileFlags: 1073741825
   - first: {x: 0, y: -4, z: 0}
     second:
       serializedVersion: 2
@@ -124672,11 +124712,31 @@ Tilemap:
       m_TileObjectToInstantiateIndex: 65535
       dummyAlignment: 0
       m_AllTileFlags: 1073741825
+  - first: {x: 1, y: -4, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileIndex: 1
+      m_TileSpriteIndex: 1
+      m_TileMatrixIndex: 0
+      m_TileColorIndex: 0
+      m_TileObjectToInstantiateIndex: 65535
+      dummyAlignment: 0
+      m_AllTileFlags: 1073741825
   - first: {x: -3, y: -3, z: 0}
     second:
       serializedVersion: 2
       m_TileIndex: 0
       m_TileSpriteIndex: 0
+      m_TileMatrixIndex: 0
+      m_TileColorIndex: 0
+      m_TileObjectToInstantiateIndex: 65535
+      dummyAlignment: 0
+      m_AllTileFlags: 1073741825
+  - first: {x: 2, y: -3, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileIndex: 1
+      m_TileSpriteIndex: 1
       m_TileMatrixIndex: 0
       m_TileColorIndex: 0
       m_TileObjectToInstantiateIndex: 65535
@@ -124696,11 +124756,15 @@ Tilemap:
   m_TileAssetArray:
   - m_RefCount: 3
     m_Data: {fileID: 11400000, guid: 87154d3d14a56604a96e7ddd2475977e, type: 2}
+  - m_RefCount: 3
+    m_Data: {fileID: 11400000, guid: 611f20ef09dc57b4f8434597015b957c, type: 2}
   m_TileSpriteArray:
   - m_RefCount: 3
     m_Data: {fileID: 1838073536, guid: 6ece79a29aff2544eb80d20ae7f6e66c, type: 3}
-  m_TileMatrixArray:
   - m_RefCount: 3
+    m_Data: {fileID: 360722355, guid: 6ece79a29aff2544eb80d20ae7f6e66c, type: 3}
+  m_TileMatrixArray:
+  - m_RefCount: 6
     m_Data:
       e00: 1
       e01: 0
@@ -124719,13 +124783,13 @@ Tilemap:
       e32: 0
       e33: 1
   m_TileColorArray:
-  - m_RefCount: 3
+  - m_RefCount: 6
     m_Data: {r: 1, g: 1, b: 1, a: 1}
   m_TileObjectToInstantiateArray: []
   m_AnimationFrameRate: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Origin: {x: -6, y: -9, z: 0}
-  m_Size: {x: 10, y: 9, z: 1}
+  m_Origin: {x: -7, y: -22, z: 0}
+  m_Size: {x: 13, y: 22, z: 1}
   m_TileAnchor: {x: 0.5, y: 0.5, z: 0}
   m_TileOrientation: 0
   m_TileOrientationMatrix:
@@ -153868,6 +153932,67 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 1416931589424522194, guid: ea8f78dad4516ec469c2693e08d02c1d, type: 3}
   m_PrefabInstance: {fileID: 1986514600}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2013837704
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2013837705}
+  - component: {fileID: 2013837706}
+  m_Layer: 0
+  m_Name: RockManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2013837705
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2013837704}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 420219177}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2013837706
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2013837704}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de198198f14dd11498d83f54e8949d50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  rockTilemap: {fileID: 1327834460}
+  itemManager: {fileID: 973275640}
+  playerAnimator: {fileID: 1743249296}
+  pickaxeAnimationDuration: 0.75
+  rockMineMappings:
+  - originalTile: {fileID: 11400000, guid: 87154d3d14a56604a96e7ddd2475977e, type: 2}
+    mineAnimatedTile: {fileID: 11400000, guid: 48020404955d57f4895647171bea5f3a, type: 2}
+    animationDuration: 0.75
+    hitsRequired: 5
+    dropItem: {fileID: 11400000, guid: 60c00acb74fb75340a6f82d7b21ffb5e, type: 2}
+    dropAmount: 1
+  - originalTile: {fileID: 11400000, guid: 611f20ef09dc57b4f8434597015b957c, type: 2}
+    mineAnimatedTile: {fileID: 11400000, guid: 23333c50f0883204787a10f37bef5ae4, type: 2}
+    animationDuration: 0.75
+    hitsRequired: 10
+    dropItem: {fileID: 11400000, guid: 60c00acb74fb75340a6f82d7b21ffb5e, type: 2}
+    dropAmount: 3
 --- !u!1 &2021453793
 GameObject:
   m_ObjectHideFlags: 0
@@ -155061,12 +155186,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2076814759}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 26.727028, y: 3.7367725, z: -0.661426}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 420219177}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2080031585
 GameObject:
@@ -156259,5 +156384,5 @@ SceneRoots:
   - {fileID: 973275639}
   - {fileID: 2080031587}
   - {fileID: 444548919}
-  - {fileID: 2076814761}
   - {fileID: 3834355539342961798}
+  - {fileID: 420219177}

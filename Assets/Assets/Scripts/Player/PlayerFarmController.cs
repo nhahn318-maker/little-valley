@@ -288,6 +288,24 @@ public class PlayerFarmController : MonoBehaviour {
         int curStage = tileMapManager.GetGrowthStage(target);
         int last = stages.Count - 1;
 
+        // Kiểm tra nếu là Grain và đã mature thì phải cầm Sickle
+        if (crop == CropType.Grain && curStage >= last)
+        {
+            if (!IsSickleSelected())
+            {
+                Debug.Log("Phải cầm Sickle để thu hoạch Grain!");
+                return;
+            }
+
+            // Play Sickle animation
+            Vector2 dir = playerMovement.LastMoveDirection;
+            if (dir == Vector2.zero) dir = Vector2.down;
+            if (playerMovement != null)
+            {
+                playerMovement.PlaySickleAnimation(dir);
+            }
+        }
+
         if (curStage >= last)
         {
             tm_Crop.SetTile(target, null);
@@ -512,6 +530,12 @@ public class PlayerFarmController : MonoBehaviour {
         return cur != null && cur.itemType == ItemType.Tool && cur.toolType == ToolType.Hoe;
     }
 
+    private bool IsSickleSelected()
+    {
+        var cur = GetSelectedItemData();
+        return cur != null && cur.itemType == ItemType.Tool && cur.toolType == ToolType.Sickle;
+    }
+
     // Map seed name -> CropType
     private bool TryGetSelectedSeedCropType(out CropType cropType, out string seedName)
     {
@@ -731,6 +755,12 @@ public class PlayerFarmController : MonoBehaviour {
             {
                 targetMap = tm_Soil;
                 actionType = FarmActionType.Water;
+            }
+            else if (selected.toolType == ToolType.Sickle)
+            {
+                // Sickle dùng để thu hoạch Grain
+                targetMap = tm_Ground;
+                actionType = FarmActionType.Harvest;
             }
             else
             {

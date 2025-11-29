@@ -3,23 +3,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Tilemaps;
 
-[System.Serializable]
-public class RockMineTileMapping
-{
-    [Tooltip("Tile đá gốc (tile bình thường)")]
-    public TileBase originalTile;
-    [Tooltip("Animated tile khi đá bị đập")]
-    public TileBase mineAnimatedTile;
-    [Tooltip("Thời gian animation chạy (giây), sau đó quay về tile gốc")]
-    public float animationDuration = 0.5f;
-    [Tooltip("Số lần đập để phá đá")]
-    public int hitsRequired = 3;
-    [Tooltip("Item drop khi phá đá (optional)")]
-    public ItemData dropItem;
-    [Tooltip("Số lượng item drop")]
-    public int dropAmount = 1;
-}
-
 public class PlayerMovement : MonoBehaviour {
     [SerializeField] private float speed = 0.5f;
     [SerializeField, Tooltip("Tốc độ nhân thêm khi di chuyển theo chuột ( < 1 để chậm hơn )")]
@@ -40,12 +23,13 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private float rockInteractDistance = 1.8f;
     [SerializeField] private string pickaxeBlendXParam = "PickaxeX";
     [SerializeField] private string pickaxeBlendYParam = "PickaxeY";
-    [SerializeField, Tooltip("Duration của pickaxe animation (giây). Nếu = 0 sẽ tự động lấy từ Animator. Mặc định 0.75s")]
-    private float pickaxeAnimationDuration = 0.75f;
-    [Tooltip("Map từ tile gốc sang animated tile khi đập")]
-    [SerializeField] private List<RockMineTileMapping> rockMineMappings = new List<RockMineTileMapping>();
-    [SerializeField] private Player player;
-    [SerializeField] private ItemManager itemManager;
+    [SerializeField] private RockManager rockManager;
+
+    [Header("Sickle Settings")]
+    [SerializeField] private string sickleBlendXParam = "SickleX";
+    [SerializeField] private string sickleBlendYParam = "SickleY";
+    [SerializeField] private string sickleBlendTrigger = "Sickle";
+    [SerializeField] private string sickleBlendStateName = "SickleBlend";
 
     [Header("UI Panels")]
     [SerializeField] private GameObject inventoryBackground;
@@ -449,9 +433,15 @@ public class PlayerMovement : MonoBehaviour {
         return itemName.Equals("Pickaxe", System.StringComparison.OrdinalIgnoreCase);
     }
 
-    // Rock mining - lưu số lần đập và coroutine cho mỗi cell
-    private Dictionary<Vector3Int, int> rockHitCounts = new Dictionary<Vector3Int, int>();
-    private Dictionary<Vector3Int, Coroutine> activeRockAnimations = new Dictionary<Vector3Int, Coroutine>();
+    public bool IsSickleSelected()
+    {
+        if (toolbar == null) return false;
+        string itemName = toolbar.GetSelectedItemName();
+        if (string.IsNullOrEmpty(itemName)) return false;
+        
+        // Kiểm tra tên item có phải "Sickle" không
+        return itemName.Equals("Sickle", System.StringComparison.OrdinalIgnoreCase);
+    }
 
     #region Rock Mining
 
@@ -529,7 +519,17 @@ public class PlayerMovement : MonoBehaviour {
 
         Debug.Log($"[PlayerMovement] Rock mine triggered at cell {cell} (world {cellCenter2D}). LastMoveDir={lastMoveDirection}");
         PlayPickaxeAnimation(lastMoveDirection);
-        HandleRockMining(cell, tileAtCell);
+        
+        // Gọi RockManager để xử lý
+        if (rockManager != null)
+        {
+            rockManager.HandleRockMining(cell, tileAtCell);
+        }
+        else
+        {
+            Debug.LogWarning("[PlayerMovement] RockManager chưa được gán!");
+        }
+        
         return true;
     }
 
@@ -568,203 +568,70 @@ public class PlayerMovement : MonoBehaviour {
         Debug.Log($"[PlayerMovement] Play PickaxeBlend (PickaxeX={pickaxeX}, PickaxeY={pickaxeY})");
     }
 
-    private void HandleRockMining(Vector3Int cell, TileBase currentTile)
+    public void PlaySickleAnimation(Vector2 direction)
     {
-        // Tìm mapping cho tile này
-        RockMineTileMapping mapping = null;
-        foreach (var m in rockMineMappings)
+        if (anim == null)
+            return;
+
+        if (direction == Vector2.zero)
+            direction = Vector2.down;
+        else if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+            direction = new Vector2(Mathf.Sign(direction.x), 0f);
+        else
+            direction = new Vector2(0f, Mathf.Sign(direction.y));
+
+        Debug.Log($"[PlayerMovement] PlaySickleAnimation dir={direction}");
+
+        float sickleX = direction.x;
+        float sickleY = direction.y;
+
+        if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
         {
-            if (m.originalTile == currentTile ||
-                (m.originalTile != null && m.originalTile.name == currentTile.name) ||
-                m.mineAnimatedTile == currentTile ||
-                (m.mineAnimatedTile != null && m.mineAnimatedTile.name == currentTile.name))
+            // Flip player theo hướng gặt
+            FaceDirectionInstant(direction.x);
+            sickleX = 1f;
+            sickleY = 0f;
+        }
+
+        if (!string.IsNullOrEmpty(sickleBlendXParam))
+            anim.SetFloat(sickleBlendXParam, sickleX);
+        if (!string.IsNullOrEmpty(sickleBlendYParam))
+            anim.SetFloat(sickleBlendYParam, sickleY);
+
+        // Thử dùng trigger trước (nếu có trong Animator)
+        if (!string.IsNullOrEmpty(sickleBlendTrigger) && HasAnimatorParameter(sickleBlendTrigger))
+        {
+            anim.SetTrigger(sickleBlendTrigger);
+            Debug.Log($"[PlayerMovement] Set Sickle trigger (SickleX={sickleX}, SickleY={sickleY})");
+        }
+        // Nếu không có trigger, thử play state trực tiếp
+        else if (!string.IsNullOrEmpty(sickleBlendStateName))
+        {
+            try
             {
-                mapping = m;
-                break;
+                anim.Play(sickleBlendStateName, 0, 0f);
+                Debug.Log($"[PlayerMovement] Play {sickleBlendStateName} (SickleX={sickleX}, SickleY={sickleY})");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[PlayerMovement] Không tìm thấy animation state '{sickleBlendStateName}'. Hãy tạo state này trong Animator hoặc sử dụng trigger '{sickleBlendTrigger}'. Lỗi: {e.Message}");
             }
         }
-
-        if (mapping == null)
-        {
-            Debug.Log($"[PlayerMovement] Không tìm thấy mapping cho rock tile {currentTile.name}");
-            return;
-        }
-
-        // Tăng số lần đập
-        if (!rockHitCounts.ContainsKey(cell))
-        {
-            rockHitCounts[cell] = 0;
-        }
-        rockHitCounts[cell]++;
-
-        int currentHits = rockHitCounts[cell];
-        Debug.Log($"[PlayerMovement] Đập đá tại {cell}: {currentHits}/{mapping.hitsRequired}");
-
-        // Play animation tile (nếu có)
-        if (mapping.mineAnimatedTile != null)
-        {
-            PlayRockMineAnimation(cell, mapping);
-        }
-
-        // Kiểm tra đã đập đủ số lần chưa
-        if (currentHits >= mapping.hitsRequired)
-        {
-            DestroyRock(cell, mapping);
-        }
-    }
-
-    private void PlayRockMineAnimation(Vector3Int cell, RockMineTileMapping mapping)
-    {
-        if (rockTilemap == null || mapping.mineAnimatedTile == null) return;
-
-        // Cancel coroutine cũ nếu đang chạy (reset animation)
-        if (activeRockAnimations.TryGetValue(cell, out Coroutine oldCoroutine))
-        {
-            if (oldCoroutine != null)
-                StopCoroutine(oldCoroutine);
-            activeRockAnimations.Remove(cell);
-        }
-
-        // Swap sang animated tile
-        rockTilemap.SetTile(cell, mapping.mineAnimatedTile);
-        rockTilemap.RefreshTile(cell);
-        Debug.Log($"[PlayerMovement] Swap rock tile -> {mapping.mineAnimatedTile.name} tại {cell}");
-
-        // Lấy duration của pickaxe animation để đồng bộ
-        float animationDuration = GetPickaxeAnimationDuration();
-        
-        // Sau khi animation xong, quay về tile gốc (nếu chưa bị phá)
-        var newCoroutine = StartCoroutine(RevertRockTileAfterDelay(cell, mapping.originalTile, animationDuration));
-        activeRockAnimations[cell] = newCoroutine;
     }
 
     /// <summary>
-    /// Lấy duration của pickaxe animation để đồng bộ với rock tile animation
+    /// Kiểm tra xem Animator có parameter với tên cho trước không
     /// </summary>
-    private float GetPickaxeAnimationDuration()
+    private bool HasAnimatorParameter(string paramName)
     {
-        // Nếu đã set manual duration thì dùng nó
-        if (pickaxeAnimationDuration > 0f)
+        if (anim == null || anim.runtimeAnimatorController == null) return false;
+        
+        foreach (var param in anim.parameters)
         {
-            return pickaxeAnimationDuration;
+            if (param.name == paramName) return true;
         }
-
-        // Nếu không, thử lấy từ Animator
-        if (anim != null)
-        {
-            // Lấy clip "PickaxeBlend" từ Animator
-            RuntimeAnimatorController ac = anim.runtimeAnimatorController;
-            if (ac != null)
-            {
-                foreach (AnimationClip clip in ac.animationClips)
-                {
-                    if (clip != null && clip.name.Contains("Pickaxe"))
-                    {
-                        float duration = clip.length;
-                        Debug.Log($"[PlayerMovement] Tìm thấy pickaxe animation clip '{clip.name}' với duration {duration}s");
-                        return duration;
-                    }
-                }
-            }
-        }
-
-        // Fallback về giá trị mặc định
-        Debug.LogWarning("[PlayerMovement] Không tìm thấy pickaxe animation duration, dùng giá trị mặc định 0.75s");
-        return 0.75f;
+        return false;
     }
-
-    private System.Collections.IEnumerator RevertRockTileAfterDelay(Vector3Int cell, TileBase originalTile, float delay)
-    {
-        yield return new WaitForSeconds(delay);
-
-        // Chỉ revert nếu đá vẫn còn (chưa bị phá)
-        if (rockTilemap != null && originalTile != null && rockHitCounts.ContainsKey(cell))
-        {
-            rockTilemap.SetTile(cell, originalTile);
-            Debug.Log($"[PlayerMovement] Revert rock tile về {originalTile.name} tại {cell}");
-        }
-
-        activeRockAnimations.Remove(cell);
-    }
-
-    private void DestroyRock(Vector3Int cell, RockMineTileMapping mapping)
-    {
-        Debug.Log($"[PlayerMovement] Phá đá tại {cell}!");
-
-        // Xóa tile đá
-        rockTilemap.SetTile(cell, null);
-
-        // Reset hit count
-        rockHitCounts.Remove(cell);
-
-        // Cancel animation coroutine nếu đang chạy
-        if (activeRockAnimations.TryGetValue(cell, out Coroutine coroutine))
-        {
-            if (coroutine != null)
-                StopCoroutine(coroutine);
-            activeRockAnimations.Remove(cell);
-        }
-
-        // Spawn item trong scene để player nhặt
-        if (mapping.dropItem != null)
-        {
-            // Tìm ItemManager nếu chưa có (tự động tìm trong scene)
-            if (itemManager == null)
-            {
-                itemManager = FindObjectOfType<ItemManager>();
-                // Hoặc thử lấy từ GameManager nếu có
-                if (itemManager == null && GameManager.instance != null)
-                    itemManager = GameManager.instance.itemManager;
-            }
-
-            if (itemManager == null)
-            {
-                Debug.LogWarning("[PlayerMovement] Không tìm thấy ItemManager trong scene, không thể spawn item!");
-                return;
-            }
-
-            // Lấy item prefab từ ItemManager
-            Item itemPrefab = itemManager.GetItemByName(mapping.dropItem.itemName);
-            if (itemPrefab == null)
-            {
-                Debug.LogWarning($"[PlayerMovement] Không tìm thấy Item prefab cho '{mapping.dropItem.itemName}' trong ItemManager!");
-                return;
-            }
-
-            // Kiểm tra item prefab có Collectable component không
-            if (itemPrefab.GetComponent<Collectable>() == null)
-            {
-                Debug.LogWarning($"[PlayerMovement] Item prefab '{mapping.dropItem.itemName}' không có Collectable component, player sẽ không nhặt được!");
-            }
-
-            // Lấy vị trí world của cell
-            Vector3 cellWorldPos = rockTilemap.GetCellCenterWorld(cell);
-
-            // Spawn từng item
-            for (int i = 0; i < mapping.dropAmount; i++)
-            {
-                // Tạo offset ngẫu nhiên để item không spawn chồng lên nhau (giảm từ 0.5f xuống 0.2f)
-                Vector3 spawnOffset = Random.insideUnitCircle * 0.2f;
-                Vector3 spawnPosition = cellWorldPos + spawnOffset;
-
-                // Instantiate item
-                Item spawnedItem = Instantiate(itemPrefab, spawnPosition, Quaternion.identity);
-
-                // Giảm kích thước item khi drop
-                spawnedItem.transform.localScale = Vector3.one * 0.7f;
-
-                // Thêm lực để item bay ra xung quanh (giảm từ 2f xuống 0.5f)
-                if (spawnedItem.rb != null)
-                {
-                    Vector2 forceDirection = spawnOffset.normalized;
-                    spawnedItem.rb.AddForce(forceDirection * 0.5f, ForceMode2D.Impulse);
-                }
-
-                Debug.Log($"[PlayerMovement] Đã spawn {mapping.dropItem.itemName} tại {spawnPosition}");
-            }
-        }
-    }
-
 
     #endregion
 }
