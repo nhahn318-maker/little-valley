@@ -3,7 +3,7 @@ guid: 8d11c07e23e8ca34fb7d7ddb37ea9fed
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
-  serializedVersion: 12
+  serializedVersion: 13
   mipmaps:
     mipMapMode: 0
     enableMipMap: 0
@@ -168,10 +168,10 @@ TextureImporter:
       name: 0.2_1
       rect:
         serializedVersion: 2
-        x: 81
-        y: 1
-        width: 46
-        height: 14
+        x: 80
+        y: 0
+        width: 48
+        height: 15
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -189,10 +189,10 @@ TextureImporter:
       name: 0.2_2
       rect:
         serializedVersion: 2
-        x: 81
-        y: 17
-        width: 46
-        height: 14
+        x: 80
+        y: 16
+        width: 48
+        height: 16
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -236,7 +236,7 @@ TextureImporter:
         width: 48
         height: 16
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []

@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-public enum ItemType { Tool, Seed, Crop }
+public enum ItemType { Tool, Seed, Crop, Fish }
 public enum ToolType { None, Hoe, Watering_Can, Axe, Pickaxe, Sickle, Fishing_Rod }
 
 [CreateAssetMenu(fileName = "Item Data", menuName = "Farm/Item Data", order = 50)]

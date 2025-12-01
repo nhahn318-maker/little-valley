@@ -54,6 +54,22 @@ public class PlayerMovement : MonoBehaviour {
     private GameObject fishingBiteIcon;
     [SerializeField, Tooltip("Offset vị trí icon so với đầu player (Y offset)")]
     private float fishingIconYOffset = 1.5f;
+    [SerializeField, Tooltip("Fishing Minigame component (kéo FishingMinigame GameObject vào đây)")]
+    private FishingMinigame fishingMinigame;
+    [SerializeField, Tooltip("Fish Manager component để random cá (kéo FishManager GameObject vào đây)")]
+    private FishManager fishManager;
+    [SerializeField, Tooltip("Player component để truy cập inventory (kéo Player GameObject vào đây)")]
+    private Player player;
+    [SerializeField, Tooltip("Tên state FishingHooked trong Animator (để detect khi vào state này)")]
+    private string fishingHookedStateName = "FishingHooked";
+    [SerializeField, Tooltip("Tên trigger trong Animator để chuyển sang CapturedFish (khi bắt thành công)")]
+    private string fishingCapturedFishTrigger = "FishingCapturedFish";
+    [SerializeField, Tooltip("Tên state PlayerCapturedFish trong Animator")]
+    private string fishingCapturedFishStateName = "PlayerCapturedFish";
+    [SerializeField, Tooltip("Tên trigger trong Animator để chuyển sang CapturedNoFish (khi thất bại)")]
+    private string fishingCapturedNoFishTrigger = "FishingCapturedNoFish";
+    [SerializeField, Tooltip("Tên state PlayerCapturedNoFish trong Animator")]
+    private string fishingCapturedNoFishStateName = "PlayerCapturedNoFish";
 
     [Header("UI Panels")]
     [SerializeField] private GameObject inventoryBackground;
@@ -77,6 +93,8 @@ public class PlayerMovement : MonoBehaviour {
     private bool keyboardInputThisFrame = false;
     private Coroutine fishingBiteRoutine;
     private bool isWaitingForBiteClick = false; // Đang chờ click để hook
+    private float savedFishingX = 0f; // Lưu hướng khi vào FishingHooked
+    private float savedFishingY = 0f; // Lưu hướng khi vào FishingHooked
 
     void Update()
     {
@@ -443,6 +461,23 @@ public class PlayerMovement : MonoBehaviour {
                 {
                     StopCoroutine(fishingBiteRoutine);
                     fishingBiteRoutine = null;
+                }
+            }
+        }
+        
+        // Force set lại FishingX và FishingY khi đang ở state PlayerCapturedNoFish (đặc biệt cho Side direction)
+        if (anim != null && !string.IsNullOrEmpty(fishingCapturedNoFishStateName))
+        {
+            var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            bool isInCapturedNoFish = stateInfo.IsName(fishingCapturedNoFishStateName);
+            
+            if (isInCapturedNoFish)
+            {
+                // Nếu đã lưu giá trị Side (1, 0), force set lại mỗi frame khi đang ở state này
+                if (Mathf.Approximately(savedFishingX, 1f) && Mathf.Approximately(savedFishingY, 0f))
+                {
+                    anim.SetFloat(fishingBlendXParam, 1f);
+                    anim.SetFloat(fishingBlendYParam, 0f);
                 }
             }
         }
@@ -863,11 +898,75 @@ public class PlayerMovement : MonoBehaviour {
 
         var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
         bool isWaiting = !string.IsNullOrEmpty(fishingWaitingStateName) && stateInfo.IsName(fishingWaitingStateName);
+        
+        // Debug: Log state hiện tại và MoveMagnitude
+        Debug.Log($"[PlayerMovement] State hiện tại: '{stateInfo.fullPathHash}' (IsName WaitingFish: {isWaiting})");
+        float moveMag = anim.GetFloat("MoveMagnitude");
+        Debug.Log($"[PlayerMovement] MoveMagnitude: {moveMag}, Input: {input}");
+        
         if (!isWaiting)
         {
-            Debug.Log("[PlayerMovement] Không thể hook vì không còn ở state WaitingFish");
+            Debug.Log($"[PlayerMovement] Không thể hook vì không còn ở state WaitingFish. State hiện tại: {stateInfo.fullPathHash}");
             return;
         }
+
+        // Đảm bảo input = 0 để tránh transition MoveMagnitude chặn transition FishingHooked
+        input = Vector2.zero;
+        if (rb != null) rb.velocity = Vector2.zero;
+        anim.SetFloat("MoveMagnitude", 0f);
+        Debug.Log("[PlayerMovement] Đã reset input và MoveMagnitude về 0 để đảm bảo transition FishingHooked không bị chặn");
+
+        // Kiểm tra và log giá trị FishingX và FishingY hiện tại (để đảm bảo blendtree nhận đúng hướng)
+        float currentFishingX = anim.GetFloat(fishingBlendXParam);
+        float currentFishingY = anim.GetFloat(fishingBlendYParam);
+        Debug.Log($"[PlayerMovement] 🎣 Giá trị FishingX={currentFishingX}, FishingY={currentFishingY} (TRƯỚC KHI TRIGGER)");
+        
+        // Verify các giá trị hợp lệ (phải là một trong: Up(0,1), Down(0,-1), Side(1,0))
+        bool isValidDirection = (currentFishingX == 0f && currentFishingY == 1f) ||  // Up
+                                (currentFishingX == 0f && currentFishingY == -1f) || // Down
+                                (currentFishingX == 1f && currentFishingY == 0f);     // Side
+        
+        // Nếu giá trị không hợp lệ, có thể bị reset - cần tìm lại từ lastMoveDirection
+        if (!isValidDirection)
+        {
+            Debug.LogWarning($"[PlayerMovement] ⚠️ FishingX/FishingY có giá trị không hợp lệ: ({currentFishingX}, {currentFishingY}). " +
+                           $"Đang tính toán lại từ lastMoveDirection...");
+            
+            // Tính toán lại từ lastMoveDirection
+            Vector2 direction = lastMoveDirection;
+            if (direction == Vector2.zero)
+                direction = Vector2.down;
+            else if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+                direction = new Vector2(Mathf.Sign(direction.x), 0f);
+            else
+                direction = new Vector2(0f, Mathf.Sign(direction.y));
+            
+            if (Mathf.Abs(direction.x) > Mathf.Abs(direction.y))
+            {
+                currentFishingX = 1f;
+                currentFishingY = 0f;
+            }
+            else if (direction.y > 0)
+            {
+                currentFishingX = 0f;
+                currentFishingY = 1f;
+            }
+            else
+            {
+                currentFishingX = 0f;
+                currentFishingY = -1f;
+            }
+            Debug.Log($"[PlayerMovement] 🔄 Đã tính toán lại: FishingX={currentFishingX}, FishingY={currentFishingY}");
+        }
+        
+        string directionName = currentFishingY == 1f ? "Up" : (currentFishingY == -1f ? "Down" : "Side");
+        Debug.Log($"[PlayerMovement] ✅ Hướng sẽ dùng: {directionName} (FishingX={currentFishingX}, FishingY={currentFishingY})");
+        
+        // FORCE SET lại FishingX và FishingY ngay trước khi trigger để đảm bảo giá trị đúng
+        // (có thể bị reset bởi transition hoặc code khác)
+        anim.SetFloat(fishingBlendXParam, currentFishingX);
+        anim.SetFloat(fishingBlendYParam, currentFishingY);
+        Debug.Log($"[PlayerMovement] 🔧 Đã FORCE SET FishingX={currentFishingX}, FishingY={currentFishingY} trước khi trigger");
 
         // Trigger FishingHooked animation
         if (string.IsNullOrEmpty(fishingHookedTrigger))
@@ -912,9 +1011,406 @@ public class PlayerMovement : MonoBehaviour {
             }
         }
 
+        // Reset trigger trước (nếu đang active) rồi mới set lại để đảm bảo trigger được nhận diện
+        anim.ResetTrigger(fishingHookedTrigger);
+        
         // Set trigger (đã verify tồn tại)
         anim.SetTrigger(fishingHookedTrigger);
         Debug.Log($"[PlayerMovement] ✅ Đã set trigger '{fishingHookedTrigger}' để chuyển sang Hooked state");
+        
+        // Set lại FishingX và FishingY ngay sau khi trigger (để đảm bảo không bị reset bởi transition)
+        // Lưu giá trị vào biến để dùng trong coroutine
+        float savedFishingX = currentFishingX;
+        float savedFishingY = currentFishingY;
+        
+        // Debug: Kiểm tra state sau khi set trigger (sau 1 frame)
+        StartCoroutine(CheckStateAfterTrigger(savedFishingX, savedFishingY));
+    }
+    
+    private IEnumerator CheckStateAfterTrigger(float expectedFishingX, float expectedFishingY)
+    {
+        yield return null; // Đợi 1 frame để Animator xử lý transition
+        
+        if (anim != null)
+        {
+            // Set lại FishingX và FishingY ngay sau transition để đảm bảo không bị reset
+            anim.SetFloat(fishingBlendXParam, expectedFishingX);
+            anim.SetFloat(fishingBlendYParam, expectedFishingY);
+            Debug.Log($"[PlayerMovement] 🔧 Đã FORCE SET lại FishingX={expectedFishingX}, FishingY={expectedFishingY} sau transition");
+            
+            var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            Debug.Log($"[PlayerMovement] 🔍 State sau khi set trigger: '{stateInfo.fullPathHash}' (normalizedTime: {stateInfo.normalizedTime})");
+            
+            // Kiểm tra giá trị FishingX và FishingY sau transition (để đảm bảo blendtree nhận đúng)
+            float fishingXAfter = anim.GetFloat(fishingBlendXParam);
+            float fishingYAfter = anim.GetFloat(fishingBlendYParam);
+            Debug.Log($"[PlayerMovement] 🎣 Giá trị FishingX/FishingY sau khi force set: ({fishingXAfter}, {fishingYAfter})");
+            
+            // Verify giá trị có đúng không
+            if (Mathf.Approximately(fishingXAfter, expectedFishingX) && Mathf.Approximately(fishingYAfter, expectedFishingY))
+            {
+                string dirName = expectedFishingY == 1f ? "Up" : (expectedFishingY == -1f ? "Down" : "Side");
+                Debug.Log($"[PlayerMovement] ✅ Parameters đúng: {dirName} (FishingX={fishingXAfter}, FishingY={fishingYAfter})");
+            }
+            else
+            {
+                Debug.LogError($"[PlayerMovement] ❌ Parameters KHÔNG ĐÚNG! Mong đợi: ({expectedFishingX}, {expectedFishingY}), " +
+                             $"Nhận được: ({fishingXAfter}, {fishingYAfter})");
+            }
+            
+            // Kiểm tra xem có phải FishingHooked state không
+            bool isHooked = !string.IsNullOrEmpty(fishingHookedStateName) && stateInfo.IsName(fishingHookedStateName);
+            if (isHooked)
+            {
+                // Lưu giá trị FishingX và FishingY để dùng lại khi success/fail
+                savedFishingX = expectedFishingX;
+                savedFishingY = expectedFishingY;
+                Debug.Log($"[PlayerMovement] 🎣 Đã vào FishingHooked state! Đã lưu hướng: FishingX={savedFishingX}, FishingY={savedFishingY}");
+                StartFishingMinigame();
+            }
+            
+            // Tạm thời log thông tin state để debug
+            Debug.Log($"[PlayerMovement] State info - Length: {stateInfo.length}s, Speed: {stateInfo.speed}, IsLooping: {stateInfo.loop}");
+            
+            // Set lại một lần nữa sau 0.1s để đảm bảo (nếu có code nào đó reset)
+            yield return new WaitForSeconds(0.1f);
+            anim.SetFloat(fishingBlendXParam, expectedFishingX);
+            anim.SetFloat(fishingBlendYParam, expectedFishingY);
+            
+            var stateInfoAfter = anim.GetCurrentAnimatorStateInfo(0);
+            if (stateInfo.fullPathHash != stateInfoAfter.fullPathHash)
+            {
+                Debug.Log($"[PlayerMovement] ⚠️ State đã thay đổi sau 0.1s. Có thể transition không thành công hoặc đã chuyển sang state khác.");
+            }
+            else
+            {
+                Debug.Log($"[PlayerMovement] ✅ State ổn định, đang ở state: '{stateInfoAfter.fullPathHash}'");
+            }
+        }
+    }
+    
+    private void StartFishingMinigame()
+    {
+        if (fishingMinigame == null)
+        {
+            Debug.LogWarning("[PlayerMovement] ⚠️ FishingMinigame chưa được gán! Hãy kéo FishingMinigame GameObject vào Inspector.");
+            return;
+        }
+        
+        // Kết nối events nếu chưa kết nối
+        fishingMinigame.OnMinigameSuccess.RemoveListener(OnFishingMinigameSuccess);
+        fishingMinigame.OnMinigameFail.RemoveListener(OnFishingMinigameFail);
+        fishingMinigame.OnMinigameSuccess.AddListener(OnFishingMinigameSuccess);
+        fishingMinigame.OnMinigameFail.AddListener(OnFishingMinigameFail);
+        
+        fishingMinigame.StartMinigame();
+        Debug.Log("[PlayerMovement] 🎮 Fishing minigame started!");
+    }
+    
+    private void OnFishingMinigameSuccess()
+    {
+        Debug.Log("[PlayerMovement] ✅ Fishing minigame success! Fish caught!");
+        
+        // Random cá và thêm vào inventory
+        if (fishManager != null)
+        {
+            ItemData caughtFish = fishManager.GetRandomFishItemData();
+            if (caughtFish != null)
+            {
+                // Tìm Player component nếu chưa được gán
+                if (player == null)
+                {
+                    player = GetComponent<Player>();
+                    if (player == null)
+                    {
+                        player = FindObjectOfType<Player>();
+                    }
+                }
+                
+                // Thêm cá vào inventory
+                if (player != null && player.inventory != null)
+                {
+                    player.inventory.AddByData(caughtFish);
+                    Debug.Log($"[PlayerMovement] ✅ Đã thêm cá '{caughtFish.itemName}' vào inventory!");
+                }
+                else
+                {
+                    Debug.LogWarning("[PlayerMovement] ⚠️ Không tìm thấy Player hoặc inventory để thêm cá!");
+                }
+            }
+        }
+        else
+        {
+            Debug.LogWarning("[PlayerMovement] ⚠️ FishManager chưa được gán! Không thể thêm cá vào inventory.");
+        }
+        
+        // Trigger CapturedFish animation
+        if (anim != null)
+        {
+            // Dùng giá trị đã lưu khi vào FishingHooked (đảm bảo đúng hướng)
+            float currentFishingX = savedFishingX;
+            float currentFishingY = savedFishingY;
+            
+            // Nếu giá trị đã lưu không hợp lệ, thử lấy từ animator hiện tại
+            if (!((Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, 1f)) ||  // Up
+                  (Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, -1f)) || // Down
+                  (Mathf.Approximately(currentFishingX, 1f) && Mathf.Approximately(currentFishingY, 0f))))   // Side
+            {
+                // Thử lấy từ animator
+                currentFishingX = anim.GetFloat(fishingBlendXParam);
+                currentFishingY = anim.GetFloat(fishingBlendYParam);
+                
+                // Nếu vẫn không hợp lệ, tính lại từ lastMoveDirection
+                if (!((Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, 1f)) ||
+                      (Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, -1f)) ||
+                      (Mathf.Approximately(currentFishingX, 1f) && Mathf.Approximately(currentFishingY, 0f))))
+                {
+                    Vector2 direction = lastMoveDirection;
+                    if (direction == Vector2.zero)
+                    {
+                        direction = Vector2.down;
+                    }
+                    else
+                    {
+                        // Normalize và xác định hướng chính
+                        if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+                        {
+                            // Hướng ngang (Side)
+                            direction = new Vector2(Mathf.Sign(direction.x), 0f);
+                        }
+                        else
+                        {
+                            // Hướng dọc
+                            direction = new Vector2(0f, Mathf.Sign(direction.y));
+                        }
+                    }
+                    
+                    // Set FishingX và FishingY dựa trên hướng
+                    if (Mathf.Abs(direction.x) > 0.1f) // Side (Left hoặc Right)
+                    {
+                        currentFishingX = 1f;
+                        currentFishingY = 0f;
+                    }
+                    else if (direction.y > 0.1f) // Up
+                    {
+                        currentFishingX = 0f;
+                        currentFishingY = 1f;
+                    }
+                    else // Down
+                    {
+                        currentFishingX = 0f;
+                        currentFishingY = -1f;
+                    }
+                }
+            }
+            
+            // Force set lại FishingX và FishingY trước khi trigger
+            anim.SetFloat(fishingBlendXParam, currentFishingX);
+            anim.SetFloat(fishingBlendYParam, currentFishingY);
+            
+            // Reset trigger trước rồi mới set
+            if (!string.IsNullOrEmpty(fishingCapturedFishTrigger))
+            {
+                anim.ResetTrigger(fishingCapturedFishTrigger);
+                anim.SetTrigger(fishingCapturedFishTrigger);
+            }
+            else
+            {
+                Debug.LogWarning("[PlayerMovement] ⚠️ fishingCapturedFishTrigger chưa được set!");
+            }
+            
+            // Set lại FishingX và FishingY sau 1 frame để đảm bảo không bị reset
+            StartCoroutine(SetFishingDirectionAfterTransition(currentFishingX, currentFishingY));
+        }
+    }
+    
+    private void OnFishingMinigameFail()
+    {
+        Debug.Log("[PlayerMovement] ❌ Fishing minigame failed! Fish escaped!");
+        
+        // Trigger CapturedNoFish animation
+        if (anim != null)
+        {
+            // Dùng giá trị đã lưu khi vào FishingHooked (đảm bảo đúng hướng)
+            float currentFishingX = savedFishingX;
+            float currentFishingY = savedFishingY;
+            
+            // Nếu giá trị đã lưu không hợp lệ, thử lấy từ animator hiện tại
+            if (!((Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, 1f)) ||  // Up
+                  (Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, -1f)) || // Down
+                  (Mathf.Approximately(currentFishingX, 1f) && Mathf.Approximately(currentFishingY, 0f))))   // Side
+            {
+                // Thử lấy từ animator
+                currentFishingX = anim.GetFloat(fishingBlendXParam);
+                currentFishingY = anim.GetFloat(fishingBlendYParam);
+                
+                // Nếu vẫn không hợp lệ, tính lại từ lastMoveDirection
+                if (!((Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, 1f)) ||
+                      (Mathf.Approximately(currentFishingX, 0f) && Mathf.Approximately(currentFishingY, -1f)) ||
+                      (Mathf.Approximately(currentFishingX, 1f) && Mathf.Approximately(currentFishingY, 0f))))
+                {
+                    Vector2 direction = lastMoveDirection;
+                    if (direction == Vector2.zero)
+                    {
+                        direction = Vector2.down;
+                    }
+                    else
+                    {
+                        // Normalize và xác định hướng chính
+                        if (Mathf.Abs(direction.x) >= Mathf.Abs(direction.y))
+                        {
+                            // Hướng ngang (Side)
+                            direction = new Vector2(Mathf.Sign(direction.x), 0f);
+                        }
+                        else
+                        {
+                            // Hướng dọc
+                            direction = new Vector2(0f, Mathf.Sign(direction.y));
+                        }
+                    }
+                    
+                    // Set FishingX và FishingY dựa trên hướng
+                    if (Mathf.Abs(direction.x) > 0.1f) // Side (Left hoặc Right)
+                    {
+                        currentFishingX = 1f;
+                        currentFishingY = 0f;
+                    }
+                    else if (direction.y > 0.1f) // Up
+                    {
+                        currentFishingX = 0f;
+                        currentFishingY = 1f;
+                    }
+                    else // Down
+                    {
+                        currentFishingX = 0f;
+                        currentFishingY = -1f;
+                    }
+                }
+            }
+            
+            // Force set lại FishingX và FishingY nhiều lần trước khi trigger để đảm bảo
+            anim.SetFloat(fishingBlendXParam, currentFishingX);
+            anim.SetFloat(fishingBlendYParam, currentFishingY);
+            anim.SetFloat(fishingBlendXParam, currentFishingX); // Set lại lần 2
+            anim.SetFloat(fishingBlendYParam, currentFishingY); // Set lại lần 2
+            
+            // Reset trigger trước rồi mới set
+            if (!string.IsNullOrEmpty(fishingCapturedNoFishTrigger))
+            {
+                anim.ResetTrigger(fishingCapturedNoFishTrigger);
+                
+                // Set lại FishingX và FishingY một lần nữa ngay trước khi trigger (đảm bảo không bị reset)
+                anim.SetFloat(fishingBlendXParam, currentFishingX);
+                anim.SetFloat(fishingBlendYParam, currentFishingY);
+                
+                anim.SetTrigger(fishingCapturedNoFishTrigger);
+                
+                // Set lại ngay sau khi trigger (trong cùng frame) - nhiều lần
+                anim.SetFloat(fishingBlendXParam, currentFishingX);
+                anim.SetFloat(fishingBlendYParam, currentFishingY);
+                anim.SetFloat(fishingBlendXParam, currentFishingX);
+                anim.SetFloat(fishingBlendYParam, currentFishingY);
+            }
+            else
+            {
+                Debug.LogWarning("[PlayerMovement] ⚠️ fishingCapturedNoFishTrigger chưa được set!");
+            }
+            
+            // Set lại FishingX và FishingY sau 1 frame để đảm bảo không bị reset
+            StartCoroutine(SetFishingDirectionAfterTransitionNoFish(currentFishingX, currentFishingY));
+        }
+        
+        // Reset input và movement
+        input = Vector2.zero;
+        if (rb != null) rb.velocity = Vector2.zero;
+        isMovingToMouse = false;
+    }
+    
+    private IEnumerator SetFishingDirectionAfterTransition(float fishingX, float fishingY)
+    {
+        yield return null; // Đợi 1 frame để Animator xử lý transition
+        
+        if (anim != null)
+        {
+            // Set lại FishingX và FishingY sau transition để đảm bảo blendtree nhận đúng hướng
+            anim.SetFloat(fishingBlendXParam, fishingX);
+            anim.SetFloat(fishingBlendYParam, fishingY);
+            Debug.Log($"[PlayerMovement] 🔧 Đã set lại FishingX={fishingX}, FishingY={fishingY} sau transition (frame 1)");
+            
+            // Set lại một lần nữa sau 0.1s để đảm bảo (nếu có code nào đó reset)
+            yield return new WaitForSeconds(0.1f);
+            anim.SetFloat(fishingBlendXParam, fishingX);
+            anim.SetFloat(fishingBlendYParam, fishingY);
+            Debug.Log($"[PlayerMovement] 🔧 Đã set lại FishingX={fishingX}, FishingY={fishingY} sau transition (0.1s)");
+        }
+    }
+    
+    private IEnumerator SetFishingDirectionAfterTransitionNoFish(float fishingX, float fishingY)
+    {
+        // Set lại ngay trong frame hiện tại (trước khi yield)
+        if (anim != null)
+        {
+            anim.SetFloat(fishingBlendXParam, fishingX);
+            anim.SetFloat(fishingBlendYParam, fishingY);
+        }
+        
+        yield return null; // Đợi 1 frame để Animator xử lý transition
+        
+        if (anim != null)
+        {
+            // Kiểm tra xem đã vào state PlayerCapturedNoFish chưa
+            var stateInfo = anim.GetCurrentAnimatorStateInfo(0);
+            bool isInCapturedNoFish = !string.IsNullOrEmpty(fishingCapturedNoFishStateName) && stateInfo.IsName(fishingCapturedNoFishStateName);
+            
+            // Set lại FishingX và FishingY sau transition để đảm bảo blendtree nhận đúng hướng
+            anim.SetFloat(fishingBlendXParam, fishingX);
+            anim.SetFloat(fishingBlendYParam, fishingY);
+            
+            // Đặc biệt cho Side direction, set lại nhiều lần hơn
+            if (Mathf.Approximately(fishingX, 1f) && Mathf.Approximately(fishingY, 0f))
+            {
+                // Force set Side direction nhiều lần
+                for (int i = 0; i < 5; i++)
+                {
+                    anim.SetFloat(fishingBlendXParam, 1f);
+                    anim.SetFloat(fishingBlendYParam, 0f);
+                }
+            }
+            
+            // Kiểm tra giá trị hiện tại
+            float currentX = anim.GetFloat(fishingBlendXParam);
+            float currentY = anim.GetFloat(fishingBlendYParam);
+            if (!Mathf.Approximately(currentX, fishingX) || !Mathf.Approximately(currentY, fishingY))
+            {
+                // Force set lại
+                anim.SetFloat(fishingBlendXParam, fishingX);
+                anim.SetFloat(fishingBlendYParam, fishingY);
+            }
+            
+            // Set lại liên tục trong một khoảng thời gian ngắn (đặc biệt cho Side)
+            if (Mathf.Approximately(fishingX, 1f) && Mathf.Approximately(fishingY, 0f))
+            {
+                // Set lại mỗi 0.01s trong 0.1s (10 lần)
+                for (int i = 0; i < 10; i++)
+                {
+                    yield return new WaitForSeconds(0.01f);
+                    anim.SetFloat(fishingBlendXParam, 1f);
+                    anim.SetFloat(fishingBlendYParam, 0f);
+                }
+            }
+            else
+            {
+                // Set lại một lần nữa sau 0.05s
+                yield return new WaitForSeconds(0.05f);
+                anim.SetFloat(fishingBlendXParam, fishingX);
+                anim.SetFloat(fishingBlendYParam, fishingY);
+                
+                // Set lại một lần nữa sau 0.1s để đảm bảo (nếu có code nào đó reset)
+                yield return new WaitForSeconds(0.05f);
+                anim.SetFloat(fishingBlendXParam, fishingX);
+                anim.SetFloat(fishingBlendYParam, fishingY);
+            }
+        }
     }
 
     #endregion

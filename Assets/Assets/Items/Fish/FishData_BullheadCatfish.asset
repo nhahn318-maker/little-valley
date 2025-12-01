@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 092fc62eba45044438a239674b117ed6, type: 3}
+  m_Name: FishData_BullheadCatfish
+  m_EditorClassIdentifier: 
+  itemName: BullheadCatfish
+  icon: {fileID: 21300000, guid: 98e73b25dd2d4374881a5de4c87510f2, type: 3}
+  spawnRate: 20
+  sellPrice: 20
+  description: 
+  itemData: {fileID: 11400000, guid: 89ff9d954e2fe7943a07fb8e7587b854, type: 2}

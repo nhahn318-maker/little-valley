@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95e1faf13a363e84480536c712aa963f, type: 3}
+  m_Name: FishDatabase
+  m_EditorClassIdentifier: 
+  fishes:
+  - {fileID: 11400000, guid: da5ba3944d839194590c618a99443a7a, type: 2}
+  - {fileID: 11400000, guid: 36ee174f4297f9b4f991c8e04032218e, type: 2}
+  - {fileID: 11400000, guid: 7ac49bf3ba525a34fbdd1bb666de0dbd, type: 2}
+  - {fileID: 11400000, guid: bd0a56219868334488b2dc95bef26d81, type: 2}
+  - {fileID: 11400000, guid: 9616b17fb1ea4ae4f99b20e5a851cbee, type: 2}

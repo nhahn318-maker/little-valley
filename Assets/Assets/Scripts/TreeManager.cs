@@ -34,6 +34,8 @@ public class TreeChopTileMapping
     public TileBase smallTreeTile;
     [Tooltip("Thời gian (ngày game) để small tree lớn lên thành big tree. Mặc định 3 ngày")]
     public float smallTreeGrowTimeDays = 3f;
+    [Tooltip("Animated tile khi small tree bị chặt (optional). Nếu null thì không có animation")]
+    public TileBase smallTreeChopAnimatedTile;
 }
 
 public class TreeManager : MonoBehaviour
@@ -166,22 +168,56 @@ public class TreeManager : MonoBehaviour
     {
         if (forestTreeTilemap == null) return;
 
-        // Tìm mapping cho tile này (bao gồm cả stump)
+        // Tìm mapping cho tile này (bao gồm cả stump và small tree)
+        // Ưu tiên kiểm tra smallTreeTile và stumpTile trước vì chúng cụ thể hơn
         TreeChopTileMapping mapping = null;
+        TreeChopTileMapping smallTreeMappingWithAnimation = null; // Ưu tiên mapping có smallTreeChopAnimatedTile
+        
         foreach (var m in treeChopMappings)
         {
-            if (m.originalTile == currentTile || 
-                (m.originalTile != null && m.originalTile.name == currentTile.name) ||
-                m.chopAnimatedTile == currentTile ||
-                (m.chopAnimatedTile != null && m.chopAnimatedTile.name == currentTile.name) ||
-                m.stumpTile == currentTile ||
-                (m.stumpTile != null && m.stumpTile.name == currentTile.name) ||
-                m.smallTreeTile == currentTile ||
+            // Ưu tiên kiểm tra smallTreeTile trước
+            if (m.smallTreeTile == currentTile ||
                 (m.smallTreeTile != null && m.smallTreeTile.name == currentTile.name))
             {
-                mapping = m;
-                break;
+                // Nếu mapping này có smallTreeChopAnimatedTile, ưu tiên nó
+                if (m.smallTreeChopAnimatedTile != null)
+                {
+                    smallTreeMappingWithAnimation = m;
+                }
+                // Nếu chưa có mapping nào được chọn, dùng mapping này
+                if (mapping == null)
+                {
+                    mapping = m;
+                }
             }
+            // Sau đó kiểm tra stumpTile
+            else if (m.stumpTile == currentTile ||
+                (m.stumpTile != null && m.stumpTile.name == currentTile.name))
+            {
+                if (mapping == null)
+                {
+                    mapping = m;
+                    break; // Stump chỉ có một mapping nên break luôn
+                }
+            }
+            // Cuối cùng mới kiểm tra originalTile và animatedTile
+            else if (m.originalTile == currentTile || 
+                (m.originalTile != null && m.originalTile.name == currentTile.name) ||
+                m.chopAnimatedTile == currentTile ||
+                (m.chopAnimatedTile != null && m.chopAnimatedTile.name == currentTile.name))
+            {
+                if (mapping == null)
+                {
+                    mapping = m;
+                    break; // Original tile chỉ có một mapping nên break luôn
+                }
+            }
+        }
+        
+        // Nếu tìm thấy mapping có smallTreeChopAnimatedTile, dùng nó
+        if (smallTreeMappingWithAnimation != null)
+        {
+            mapping = smallTreeMappingWithAnimation;
         }
 
         if (mapping == null)
@@ -197,6 +233,30 @@ public class TreeManager : MonoBehaviour
         bool isSmallTree = (mapping.smallTreeTile == currentTile || 
                            (mapping.smallTreeTile != null && mapping.smallTreeTile.name == currentTile.name));
 
+        // Debug log chi tiết để kiểm tra
+        Debug.Log($"[TreeManager] ===== DEBUG TREE CHOP =====");
+        Debug.Log($"[TreeManager] Cell: {cell}, CurrentTile: {currentTile.name} (type: {currentTile.GetType().Name})");
+        Debug.Log($"[TreeManager] Mapping found - OriginalTile: {(mapping.originalTile != null ? mapping.originalTile.name : "null")}, " +
+                  $"SmallTreeTile: {(mapping.smallTreeTile != null ? mapping.smallTreeTile.name : "null")}, " +
+                  $"StumpTile: {(mapping.stumpTile != null ? mapping.stumpTile.name : "null")}");
+        Debug.Log($"[TreeManager] isStump: {isStump}, isSmallTree: {isSmallTree}");
+        Debug.Log($"[TreeManager] SmallTreeChopAnimatedTile: {(mapping.smallTreeChopAnimatedTile != null ? mapping.smallTreeChopAnimatedTile.name : "NULL!")}");
+        Debug.Log($"[TreeManager] ChopAnimatedTile: {(mapping.chopAnimatedTile != null ? mapping.chopAnimatedTile.name : "null")}");
+        
+        // Kiểm tra tất cả các mapping để tìm mapping có smallTreeTile match
+        Debug.Log($"[TreeManager] === Tất cả mappings ===");
+        for (int i = 0; i < treeChopMappings.Count; i++)
+        {
+            var m = treeChopMappings[i];
+            bool matchesSmallTree = (m.smallTreeTile == currentTile || 
+                                    (m.smallTreeTile != null && m.smallTreeTile.name == currentTile.name));
+            Debug.Log($"[TreeManager] Mapping[{i}]: OriginalTile={m.originalTile?.name ?? "null"}, " +
+                     $"SmallTreeTile={m.smallTreeTile?.name ?? "null"}, " +
+                     $"SmallTreeChopAnimatedTile={m.smallTreeChopAnimatedTile?.name ?? "NULL"}, " +
+                     $"MatchesSmallTree={matchesSmallTree}");
+        }
+        Debug.Log($"[TreeManager] =========================");
+
         // Tăng số lần chặt
         if (!treeHitCounts.ContainsKey(cell))
         {
@@ -207,15 +267,29 @@ public class TreeManager : MonoBehaviour
         // Nếu là stump, dùng stumpHitsRequired
         int requiredHits = isStump ? mapping.stumpHitsRequired : mapping.hitsRequired;
         int currentHits = treeHitCounts[cell];
-        Debug.Log($"[TreeManager] Chặt {(isStump ? "stump " : "")}tree tại {cell}: {currentHits}/{requiredHits}");
+        Debug.Log($"[TreeManager] Chặt {(isStump ? "stump " : (isSmallTree ? "small tree " : ""))}tree tại {cell}: {currentHits}/{requiredHits}");
 
         // Play animation tile (nếu có)
         // Nếu là stump, dùng stumpChopAnimatedTile (nếu có), nếu không thì dùng chopAnimatedTile
-        // Nếu là tree, dùng chopAnimatedTile
+        // Nếu là small tree, dùng smallTreeChopAnimatedTile (nếu có)
+        // Nếu là big tree, dùng chopAnimatedTile
         TileBase animatedTileToUse = null;
         if (isStump)
         {
             animatedTileToUse = mapping.stumpChopAnimatedTile != null ? mapping.stumpChopAnimatedTile : mapping.chopAnimatedTile;
+        }
+        else if (isSmallTree)
+        {
+            // Small tree: dùng animation riêng nếu có
+            animatedTileToUse = mapping.smallTreeChopAnimatedTile;
+            if (animatedTileToUse == null)
+            {
+                Debug.LogWarning($"[TreeManager] Small tree tại {cell} không có smallTreeChopAnimatedTile!");
+            }
+            else
+            {
+                Debug.Log($"[TreeManager] Sử dụng smallTreeChopAnimatedTile: {animatedTileToUse.name}");
+            }
         }
         else
         {
@@ -224,7 +298,11 @@ public class TreeManager : MonoBehaviour
 
         if (animatedTileToUse != null)
         {
-            PlayTreeChopAnimation(cell, mapping, isStump, animatedTileToUse);
+            PlayTreeChopAnimation(cell, mapping, isStump, isSmallTree, animatedTileToUse);
+        }
+        else
+        {
+            Debug.LogWarning($"[TreeManager] Không có animated tile để play cho {(isStump ? "stump" : (isSmallTree ? "small tree" : "tree"))} tại {cell}");
         }
 
         // Kiểm tra đã chặt đủ số lần chưa
@@ -234,7 +312,7 @@ public class TreeManager : MonoBehaviour
         }
     }
 
-    private void PlayTreeChopAnimation(Vector3Int cell, TreeChopTileMapping mapping, bool isStump, TileBase animatedTile)
+    private void PlayTreeChopAnimation(Vector3Int cell, TreeChopTileMapping mapping, bool isStump, bool isSmallTree, TileBase animatedTile)
     {
         if (forestTreeTilemap == null || animatedTile == null) return;
 
@@ -249,14 +327,28 @@ public class TreeManager : MonoBehaviour
         // Swap sang animated tile
         forestTreeTilemap.SetTile(cell, animatedTile);
         // Không cần RefreshTile - Unity sẽ tự động refresh
-        Debug.Log($"[TreeManager] Swap {(isStump ? "stump" : "tree")} tile -> {animatedTile.name} tại {cell}");
+        Debug.Log($"[TreeManager] Swap {(isStump ? "stump" : (isSmallTree ? "small tree" : "tree"))} tile -> {animatedTile.name} tại {cell}");
 
         // Lấy duration của axe animation để đồng bộ
         float animationDuration = GetAxeAnimationDuration();
 
         // Xác định tile gốc để revert về
-        // Nếu là stump, revert về stumpTile; nếu là tree, revert về originalTile
-        TileBase tileToRevertTo = isStump ? mapping.stumpTile : mapping.originalTile;
+        // Nếu là stump, revert về stumpTile
+        // Nếu là small tree, revert về smallTreeTile (QUAN TRỌNG!)
+        // Nếu là big tree, revert về originalTile
+        TileBase tileToRevertTo;
+        if (isStump)
+        {
+            tileToRevertTo = mapping.stumpTile;
+        }
+        else if (isSmallTree)
+        {
+            tileToRevertTo = mapping.smallTreeTile; // QUAN TRỌNG: revert về small tree, không phải big tree!
+        }
+        else
+        {
+            tileToRevertTo = mapping.originalTile;
+        }
 
         // Sau khi animation xong, quay về tile gốc (nếu chưa bị phá)
         var newCoroutine = StartCoroutine(RevertTreeTileAfterDelay(cell, tileToRevertTo, animationDuration));
