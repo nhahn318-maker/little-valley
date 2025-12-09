@@ -18,10 +18,56 @@ public class LocationManager : MonoBehaviour {
             return false;
         }
 
+        // Debug: Kiểm tra location có tồn tại không
+        bool foundTarget = false;
+        foreach (var l in locations)
+        {
+            if (l.id == id)
+            {
+                foundTarget = true;
+                break;
+            }
+        }
+        
+        if (!foundTarget)
+        {
+            Debug.LogError($"[LocationManager] Không tìm thấy location '{id}' trong danh sách locations!\n" +
+                $"Danh sách locations hiện có: {string.Join(", ", System.Array.ConvertAll(locations, l => l.id))}\n" +
+                $"Vui lòng kiểm tra:\n" +
+                $"1. Location '{id}' đã được add vào LocationManager.locations chưa?\n" +
+                $"2. Location ID có đúng chính xác không? (phân biệt hoa thường)\n" +
+                $"3. Location root có được assign không?");
+            return;
+        }
+
+        Debug.Log($"[LocationManager] Bật location '{id}' (giữ nguyên các maps khác)");
+        
+        // Chỉ bật map đích, không tắt các maps khác
         foreach (var l in locations)
         {
             bool shouldBeActive = l.id == id || HasExtra(l.id);
-            l.root.SetActive(shouldBeActive);
+            
+            // Nếu location đã active, giữ nguyên (không tắt)
+            // Chỉ bật location đích nếu chưa active
+            if (shouldBeActive)
+            {
+                if (l.root == null)
+                {
+                    Debug.LogError($"[LocationManager] Location '{l.id}' có root = null!");
+                    continue;
+                }
+                
+                if (!l.root.activeSelf)
+                {
+                    l.root.SetActive(true);
+                    Debug.Log($"[LocationManager] Bật location '{l.id}' - GameObject: {l.root.name}");
+                }
+                else
+                {
+                    Debug.Log($"[LocationManager] Location '{l.id}' đã active, giữ nguyên");
+                }
+            }
+            // Không tắt các locations khác - giữ nguyên trạng thái hiện tại
         }
         currentId = id;
     }

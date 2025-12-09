@@ -9,12 +9,12 @@ public class WarpManager : MonoBehaviour {
     [Header("Refs")]
     public LocationManager loc;
     public Transform player;
-    public CameraFollowClamp2D cameraFollow;
+    public CameraFollowPlayer2D cameraFollow;
     public CanvasGroup fade;
 
     [Header("FX & Guard")]
     public float fadeTime = 0.15f;
-    public float reenterBlockTime = 0.35f;   // khóa cửa tạm thời sau warp
+    public float reenterBlockTime = 1.0f;   // khóa cửa tạm thời sau warp (tăng lên để tránh warp nhiều lần)
 
     private float _unblockAt = 0f;
     private readonly Dictionary<string, WarpSpawnAnchor> _anchors = new();
@@ -34,8 +34,21 @@ public class WarpManager : MonoBehaviour {
     {
         _anchors.Clear();
         var found = FindObjectsOfType<WarpSpawnAnchor>(true);
+        int count = 0;
         foreach (var anchor in found)
-            RegisterAnchor(anchor);
+        {
+            if (anchor != null && anchor.gameObject.activeInHierarchy)
+            {
+                RegisterAnchor(anchor);
+                count++;
+                Debug.Log($"[WarpManager] Cached anchor: ID='{anchor.locationId}', GameObject='{anchor.name}', Position={anchor.transform.position}");
+            }
+            else
+            {
+                Debug.LogWarning($"[WarpManager] Bỏ qua anchor inactive: {anchor?.name ?? "null"}");
+            }
+        }
+        Debug.Log($"[WarpManager] Tổng cộng cached {count} spawn anchors. Danh sách IDs: {string.Join(", ", System.Linq.Enumerable.Select(_anchors, kvp => $"'{kvp.Key}'"))}");
     }
 
     public void RegisterAnchor(WarpSpawnAnchor anchor)
@@ -56,7 +69,15 @@ public class WarpManager : MonoBehaviour {
 
     public void Warp(string locationId, string anchorId, Vector3 fallbackPos, bool keepCurrentLocationActive = false, string keepLocationOverride = null)
     {
-        if (IsBlocked()) return; // đang khóa: bỏ qua
+        if (IsBlocked()) 
+        {
+            Debug.LogWarning($"[WarpManager] Warp bị block! Đang trong quá trình warp khác.");
+            return; // đang khóa: bỏ qua
+        }
+        
+        // Block ngay lập tức để tránh warp nhiều lần
+        BlockFor(reenterBlockTime);
+        
         StartCoroutine(CoWarp(locationId, anchorId, fallbackPos, keepCurrentLocationActive, keepLocationOverride));
     }
 
@@ -64,16 +85,23 @@ public class WarpManager : MonoBehaviour {
     {
         if (fade) yield return CoFade(1f);
 
-        if (!string.IsNullOrEmpty(anchorId) && _anchors.TryGetValue(anchorId, out var anchor) && anchor != null)
-            fallbackPos = anchor.transform.position;
-
         var rb = player.GetComponent<Rigidbody2D>();
         var pcl = player.GetComponent<Collider2D>();
         var movement = player.GetComponent<PlayerMovement>();
-        if (rb) rb.velocity = Vector2.zero;
+        
+        // Disable player movement hoàn toàn trong quá trình warp
+        bool wasRbKinematic = false;
+        if (rb)
+        {
+            wasRbKinematic = rb.isKinematic;
+            rb.isKinematic = true; // Tạm thời set kinematic để không bị physics di chuyển
+            rb.velocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            rb.Sleep(); // Sleep rigidbody để không update physics
+        }
         if (pcl) pcl.enabled = false;
 
-        // 1) Bật map đích
+        // 1) Bật map đích TRƯỚC
         string previousId = loc.currentId;
         List<string> extra = null;
         if (keepCurrentLocationActive && !string.IsNullOrEmpty(previousId))
@@ -88,34 +116,338 @@ public class WarpManager : MonoBehaviour {
                 extra.Add(keepLocationOverride);
         }
         loc.SetActive(locationId, extra?.ToArray());
+        
+        // Cache lại anchors SAU KHI bật map (vì anchors có thể đã inactive trước đó)
+        CacheAnchors();
+        
+        // Tìm anchor SAU KHI bật map và cache lại
+        if (!string.IsNullOrEmpty(anchorId))
+        {
+            Debug.Log($"[WarpManager] Đang tìm anchor với ID: '{anchorId}'");
+            Debug.Log($"[WarpManager] Danh sách anchors hiện có: {string.Join(", ", System.Linq.Enumerable.Select(_anchors, kvp => $"'{kvp.Key}'"))}");
+            
+            if (_anchors.TryGetValue(anchorId, out var anchor) && anchor != null)
+            {
+                Vector3 anchorPos = anchor.transform.position;
+                Debug.Log($"[WarpManager] ✅ Tìm thấy spawn anchor '{anchorId}' tại vị trí: {anchorPos}");
+                Debug.Log($"[WarpManager] Anchor GameObject: {anchor.name}, Active: {anchor.gameObject.activeSelf}, ActiveInHierarchy: {anchor.gameObject.activeInHierarchy}");
+                fallbackPos = anchorPos;
+            }
+            else
+            {
+                Debug.LogWarning($"[WarpManager] ❌ Không tìm thấy spawn anchor '{anchorId}'! Sử dụng fallback position: {fallbackPos}");
+                Debug.LogWarning($"[WarpManager] Có thể anchor chưa được register hoặc Location ID không khớp!");
+            }
+        }
+        else
+        {
+            Debug.Log($"[WarpManager] Không có anchor ID, sử dụng fallback position: {fallbackPos}");
+        }
 
         // 2) Đặt player (ưu tiên Rigidbody để sync physics)
-        if (rb) rb.position = fallbackPos; else player.position = fallbackPos;
-        Physics2D.SyncTransforms();
+        Debug.Log($"[WarpManager] Spawning player tại vị trí: {fallbackPos}");
+        
+        // Force set position nhiều lần để đảm bảo
+        for (int i = 0; i < 3; i++)
+        {
+            if (rb)
+            {
+                rb.position = fallbackPos;
+                rb.MovePosition(fallbackPos);
+            }
+            else
+            {
+                player.position = fallbackPos;
+            }
+            player.transform.position = fallbackPos; // Set cả transform để chắc chắn
+            Physics2D.SyncTransforms();
+            
+            if (i < 2) yield return null; // Đợi giữa các lần set
+        }
+        
+        // Kiểm tra lại position sau khi set
+        Vector3 actualPos = rb ? (Vector3)rb.position : player.position;
+        Debug.Log($"[WarpManager] Sau khi set position - Rigidbody: {(rb ? rb.position.ToString() : "N/A")}, Transform: {player.position}");
+        
+        if (Vector3.Distance(actualPos, fallbackPos) > 0.01f)
+        {
+            Debug.LogError($"[WarpManager] ❌ Player position KHÔNG ĐÚNG sau khi set! Mong đợi: {fallbackPos}, Thực tế: {actualPos}");
+            // Force set lại position một lần nữa
+            if (rb)
+            {
+                rb.position = fallbackPos;
+                rb.MovePosition(fallbackPos);
+            }
+            player.position = fallbackPos;
+            player.transform.position = fallbackPos;
+            Physics2D.SyncTransforms();
+        }
+        else
+        {
+            Debug.Log($"[WarpManager] ✅ Player đã được đặt đúng vị trí: {actualPos}");
+        }
 
-        // 3) Cập nhật nguồn bounds & snap camera ngay
+        // 3) Cập nhật nguồn bounds (nhưng chưa snap camera - sẽ snap sau khi player ở đúng vị trí)
         if (cameraFollow)
         {
             var toRoot = loc.GetRoot(locationId);
 
-            // Ưu tiên collider viền map; nếu không có thì lấy Tilemap Ground (điều chỉnh theo project của bạn)
-            var col = toRoot ? toRoot.GetComponentInChildren<CompositeCollider2D>(true) as Collider2D : null;
-            var tm = toRoot ? toRoot.GetComponentInChildren<Tilemap>(true) : null;
+            // Nếu dùng multiple bounds, tự động tìm và chuyển sang bounds phù hợp
+            if (cameraFollow.useMultipleBounds && cameraFollow.mapBoundsConfigs != null)
+            {
+                int foundIndex = -1;
+                
+                // Tìm bounds config phù hợp dựa trên location root
+                for (int i = 0; i < cameraFollow.mapBoundsConfigs.Length; i++)
+                {
+                    var config = cameraFollow.mapBoundsConfigs[i];
+                    if (config == null) continue;
+                    
+                    // Kiểm tra xem boundsRoot có khớp không
+                    if (config.boundsRoot != null && toRoot != null && config.boundsRoot == toRoot.transform)
+                    {
+                        foundIndex = i;
+                        break;
+                    }
+                    
+                    // Kiểm tra xem worldCollider có khớp không
+                    if (config.worldCollider != null && toRoot != null)
+                    {
+                        var col = toRoot.GetComponentInChildren<Collider2D>(true);
+                        if (col != null && col == config.worldCollider)
+                        {
+                            foundIndex = i;
+                            break;
+                        }
+                    }
+                    
+                    // Kiểm tra theo tên locationId (nếu config name khớp với locationId hoặc chứa locationId)
+                    if (!string.IsNullOrEmpty(config.name) && 
+                        (config.name.Contains(locationId) || locationId.Contains(config.name)))
+                    {
+                        foundIndex = i;
+                        break;
+                    }
+                }
+                
+                if (foundIndex >= 0)
+                {
+                    cameraFollow.SwitchToBounds(foundIndex);
+                    Debug.Log($"[WarpManager] Đã chuyển sang map bounds index {foundIndex} cho location '{locationId}'");
+                }
+                else
+                {
+                    Debug.LogWarning($"[WarpManager] Không tìm thấy bounds config phù hợp cho location '{locationId}'. Camera sẽ dùng bounds hiện tại.");
+                    cameraFollow.RebuildBounds();
+                }
+            }
+            else
+            {
+                // Dùng single bounds (backward compatibility)
+                var col = toRoot ? toRoot.GetComponentInChildren<CompositeCollider2D>(true) as Collider2D : null;
+                var tm = toRoot ? toRoot.GetComponentInChildren<Tilemap>(true) : null;
 
-            bool prevSmooth = cameraFollow.useSmoothDamp;
-            cameraFollow.useSmoothDamp = false;                // tắt mượt đúng frame snap
-            cameraFollow.SetBoundsSources(col, tm, toRoot ? toRoot.transform : null);
-            cameraFollow.RebuildAndSnap();                     // lấy bounds mới + clamp + đặt đúng
-            cameraFollow.useSmoothDamp = prevSmooth;           // trả lại cấu hình
+                // Chỉ cập nhật bounds sources, chưa snap camera
+                cameraFollow.SetBoundsSources(col, tm, toRoot ? toRoot.transform : null);
+                cameraFollow.RebuildBounds(); // Chỉ rebuild bounds, chưa snap
+                
+                Debug.Log($"[WarpManager] Đã cập nhật camera bounds cho location '{locationId}'");
+            }
         }
 
+        // Re-enable physics và movement SAU KHI đã set position đúng
+        if (rb)
+        {
+            rb.WakeUp(); // Wake up rigidbody
+            rb.isKinematic = wasRbKinematic; // Trả lại kinematic state
+            rb.velocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            // Force set lại position một lần nữa trước khi enable physics
+            rb.position = fallbackPos;
+            rb.MovePosition(fallbackPos);
+            Physics2D.SyncTransforms();
+        }
+        
         if (pcl) pcl.enabled = true;
-        if (movement) movement.LockInput(0.2f);
+        
+        // Reset player movement state để đảm bảo không di chuyển
+        if (movement)
+        {
+            movement.LockInput(2f); // Lock lâu hơn (2 giây) để đảm bảo player không bị di chuyển
+            // Reset input và target position nếu có
+            var movementType = movement.GetType();
+            var inputField = movementType.GetField("input", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var isMovingField = movementType.GetField("isMovingToMouse", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var targetPosField = movementType.GetField("targetPosition", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            
+            if (inputField != null) inputField.SetValue(movement, Vector2.zero);
+            if (isMovingField != null) isMovingField.SetValue(movement, false);
+            if (targetPosField != null) targetPosField.SetValue(movement, (Vector2)fallbackPos); // Set target position = spawn position (convert Vector3 to Vector2)
+        }
+        
+        // Đảm bảo velocity = 0
+        if (rb)
+        {
+            rb.velocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+        }
+        
+        // Force set lại position một lần nữa sau khi enable physics
+        yield return null;
+        if (rb)
+        {
+            rb.position = fallbackPos;
+            rb.MovePosition(fallbackPos);
+        }
+        else
+        {
+            player.position = fallbackPos;
+        }
+        Physics2D.SyncTransforms();
 
-        // 4) Khóa tái nhập cửa một nhịp để chặn loop
+        // 4) Snap camera lần đầu sau khi player đã được đặt đúng vị trí
+        if (cameraFollow)
+        {
+            Physics2D.SyncTransforms();
+            yield return null; // Đợi 1 frame để đảm bảo player position đã được sync
+            
+            // Đảm bảo camera target được set đúng
+            if (cameraFollow.target == null && player != null)
+            {
+                cameraFollow.target = player;
+                Debug.Log($"[WarpManager] Đã set camera target = player");
+            }
+            
+            Vector3 playerPos = rb ? (Vector3)rb.position : player.position;
+            Debug.Log($"[WarpManager] Snapping camera - Player position: {playerPos}, Camera target: {(cameraFollow.target ? cameraFollow.target.position.ToString() : "null")}");
+            
+            bool prevSmooth = cameraFollow.useSmoothDamp;
+            cameraFollow.useSmoothDamp = false;
+            cameraFollow.RebuildBounds(); // Rebuild bounds một lần nữa để chắc chắn
+            
+            // Snap camera - dùng SnapToPosition nếu target null
+            if (cameraFollow.target != null)
+            {
+                cameraFollow.SnapToTarget();
+            }
+            else
+            {
+                cameraFollow.SnapToPosition(playerPos);
+            }
+            
+            cameraFollow.useSmoothDamp = prevSmooth;
+            
+            Vector3 cameraPos = cameraFollow.transform.position;
+            Debug.Log($"[WarpManager] ✅ Đã snap camera lần đầu - Camera position: {cameraPos}, Player position: {playerPos}");
+        }
+
+        // 5) Khóa tái nhập cửa một nhịp để chặn loop (đã block ở đầu Warp(), nhưng block lại để đảm bảo)
         BlockFor(reenterBlockTime);
 
         if (fade) yield return CoFade(0f);
+        
+        // Force set lại position một lần nữa sau khi fade in (đảm bảo player ở đúng vị trí)
+        yield return null;
+        yield return null; // Đợi thêm 1 frame nữa
+        
+        // Reset lại movement state một lần nữa
+        if (movement)
+        {
+            var movementType = movement.GetType();
+            var inputField = movementType.GetField("input", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var isMovingField = movementType.GetField("isMovingToMouse", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var targetPosField = movementType.GetField("targetPosition", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            
+            if (inputField != null) inputField.SetValue(movement, Vector2.zero);
+            if (isMovingField != null) isMovingField.SetValue(movement, false);
+            if (targetPosField != null) targetPosField.SetValue(movement, (Vector2)fallbackPos);
+        }
+        
+        // Force set position lần cuối
+        Vector3 finalPos = rb ? (Vector3)rb.position : player.position;
+        if (Vector3.Distance(finalPos, fallbackPos) > 0.01f)
+        {
+            Debug.LogWarning($"[WarpManager] ⚠️ Player vẫn ở sai vị trí sau fade in! Mong đợi: {fallbackPos}, Thực tế: {finalPos}");
+            // Force set lại position lần cuối
+            if (rb)
+            {
+                rb.velocity = Vector2.zero;
+                rb.angularVelocity = 0f;
+                rb.position = fallbackPos;
+                rb.MovePosition(fallbackPos);
+            }
+            else
+            {
+                player.position = fallbackPos;
+            }
+            player.transform.position = fallbackPos;
+            Physics2D.SyncTransforms();
+            Debug.Log($"[WarpManager] ✅ Đã force set lại player position lần cuối: {fallbackPos}");
+        }
+        
+        // Đợi thêm 1 frame và kiểm tra lại lần cuối
+        yield return null;
+        Vector3 actualFinalPos = rb ? (Vector3)rb.position : player.position;
+        if (Vector3.Distance(actualFinalPos, fallbackPos) > 0.01f)
+        {
+            Debug.LogError($"[WarpManager] ❌❌❌ Player VẪN ở sai vị trí sau tất cả! Mong đợi: {fallbackPos}, Thực tế: {actualFinalPos}");
+            Debug.LogError($"[WarpManager] Có thể có script khác đang di chuyển player! Kiểm tra các script trên player GameObject.");
+            // Force set lại một lần nữa
+            if (rb)
+            {
+                rb.isKinematic = true;
+                rb.position = fallbackPos;
+                rb.MovePosition(fallbackPos);
+                rb.isKinematic = wasRbKinematic;
+            }
+            player.position = fallbackPos;
+            player.transform.position = fallbackPos;
+            Physics2D.SyncTransforms();
+        }
+        
+        // 6) Snap camera lần cuối SAU KHI fade in xong và player đã ở đúng vị trí cuối cùng
+        if (cameraFollow)
+        {
+            // Đảm bảo player position đã được sync
+            Physics2D.SyncTransforms();
+            
+            // Đợi thêm 1 frame để đảm bảo mọi thứ đã được update
+            yield return null;
+            
+            // Đảm bảo camera target được set đúng
+            if (cameraFollow.target == null && player != null)
+            {
+                cameraFollow.target = player;
+                Debug.Log($"[WarpManager] Đã set camera target = player (lần cuối)");
+            }
+            
+            Vector3 playerPos = rb ? (Vector3)rb.position : player.position;
+            Debug.Log($"[WarpManager] Snapping camera lần cuối - Player position: {playerPos}, Camera target: {(cameraFollow.target ? cameraFollow.target.position.ToString() : "null")}");
+            
+            // Snap camera ngay lập tức (không mượt) để theo player
+            bool prevSmooth = cameraFollow.useSmoothDamp;
+            cameraFollow.useSmoothDamp = false;
+            cameraFollow.RebuildBounds(); // Rebuild bounds một lần nữa để chắc chắn
+            
+            // Snap camera - dùng SnapToPosition nếu target null
+            if (cameraFollow.target != null)
+            {
+                cameraFollow.SnapToTarget();
+            }
+            else
+            {
+                cameraFollow.SnapToPosition(playerPos);
+            }
+            
+            cameraFollow.useSmoothDamp = prevSmooth; // Trả lại cấu hình
+            
+            Vector3 cameraPos = cameraFollow.transform.position;
+            Debug.Log($"[WarpManager] ✅ Đã snap camera lần cuối - Camera position: {cameraPos}, Player position: {playerPos}");
+        }
+        
+        // Debug sau khi warp hoàn tất
+        actualFinalPos = rb ? (Vector3)rb.position : player.position;
+        Debug.Log($"[WarpManager] Warp hoàn tất - Player ở vị trí: {actualFinalPos}, Location: {loc.currentId}");
     }
 
     IEnumerator CoFade(float to)

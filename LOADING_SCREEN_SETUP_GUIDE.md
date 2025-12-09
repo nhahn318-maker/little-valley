@@ -322,10 +322,12 @@ Nếu player vẫn bị che hoặc không hiển thị đúng:
    - **Image Type**: `Simple` (hoặc `Filled` nếu muốn dùng fillAmount)
    - **Color**: Màu vàng/cam nổi bật - ví dụ: `(255, 200, 0, 255)`
 
-**Lưu ý**: Nếu dùng **Image Type = Filled**:
-   - **Fill Method**: `Horizontal`
-   - **Fill Origin**: `Left`
-   - **Fill Amount**: `0` (sẽ được code update)
+**Lưu ý**: 
+- Nếu dùng **Image Type = Filled**:
+  - **Fill Method**: `Horizontal`
+  - **Fill Origin**: `Left`
+  - **Fill Amount**: `0` (sẽ được code update)
+- **Script tự động đồng bộ**: Progress bar sẽ tự động fill theo vị trí thực tế của player trên đường, đảm bảo đồng bộ hoàn toàn
 
 ---
 
@@ -538,22 +540,44 @@ Script này đã bao gồm:
 Trong **Loading Screen Manager** component:
 
 **Path Settings:**
+- **Player In Canvas**: 
+  - ✅ (checked) = Player nằm trong Canvas (Screen Space - Camera) - **Khuyến nghị**
+  - ❌ (unchecked) = Player không nằm trong Canvas (world space)
+
 - **Path Start X**: Vị trí X bắt đầu của con đường
-  - Xem trong Scene view, chọn `LoadingPlayer`
-  - Xem giá trị **Position X** khi player ở đầu đường
-  - Nhập giá trị này vào **Path Start X**
-  - Ví dụ: `-8`
+  - **Nếu Player In Canvas = ✅**: Dùng giá trị **Local Position X** (xem trong Inspector khi chọn LoadingPlayer)
+  - **Nếu Player In Canvas = ❌**: Dùng giá trị **World Position X**
+  - Cách tìm: Chọn `LoadingPlayer` trong Scene view, di chuyển đến đầu đường, xem **Local Position X** (nếu trong Canvas) hoặc **Position X** (nếu không trong Canvas)
 
 - **Path End X**: Vị trí X kết thúc của con đường
-  - Di chuyển player đến cuối đường trong Scene view
-  - Xem giá trị **Position X**
-  - Nhập giá trị này vào **Path End X**
-  - Ví dụ: `8`
+  - **Nếu Player In Canvas = ✅**: Dùng giá trị **Local Position X**
+  - **Nếu Player In Canvas = ❌**: Dùng giá trị **World Position X**
+  - Cách tìm: Di chuyển player đến cuối đường trong Scene view, xem **Local Position X** hoặc **Position X**
 
 - **Path Y**: Vị trí Y của con đường
-  - Xem giá trị **Position Y** của player
-  - Nhập giá trị này vào **Path Y**
-  - Ví dụ: `-2`
+  - **Nếu Player In Canvas = ✅**: Dùng giá trị **Local Position Y**
+  - **Nếu Player In Canvas = ❌**: Dùng giá trị **World Position Y**
+  - Cách tìm: Xem giá trị **Local Position Y** hoặc **Position Y** của player trong Scene view
+
+- **Z Position**: Z position của player (chỉ dùng khi Player In Canvas = ✅)
+  - Mặc định: `0`
+  - **Nếu player không hiển thị**, thử điều chỉnh:
+    - `0` (mặc định)
+    - `1` hoặc `-1` (di chuyển gần/xa camera hơn)
+    - `0.5` hoặc `-0.5` (điều chỉnh nhẹ)
+  - Script sẽ dùng giá trị này trực tiếp cho local position Z
+
+**Lưu ý quan trọng**: 
+- **Nếu Player In Canvas = ✅**: Script dùng **Local Position** (tương đối với Canvas)
+  - Path Start X/End X/Y sẽ được set trực tiếp vào Local Position
+  - Giá trị này chính xác với giá trị bạn thấy trong Inspector khi chọn LoadingPlayer
+- **Nếu Player In Canvas = ❌**: Script dùng **World Position**
+  - Path Start X/End X/Y sẽ được set trực tiếp vào World Position
+- **Cách tìm giá trị đúng**: 
+  1. Chọn `LoadingPlayer` trong Scene view
+  2. Di chuyển player đến vị trí mong muốn
+  3. Xem **Local Position** (nếu trong Canvas) hoặc **Position** (nếu không trong Canvas)
+  4. Copy giá trị X, Y vào Path Settings
 
 ### 5.4. Điều Chỉnh Loading Settings
 
@@ -562,6 +586,13 @@ Trong **Loading Screen Manager** component:
   - Ví dụ: `2` (2 giây)
   - Nếu muốn loading nhanh hơn: `1.5`
   - Nếu muốn loading chậm hơn: `3`
+  - **Lưu ý**: Thời gian thực tế = Min Loading Time / Loading Speed Multiplier
+
+- **Loading Speed Multiplier**: Tốc độ nhân thêm cho cả player và progress bar
+  - Mặc định: `1` (tốc độ bình thường)
+  - `>1` = Nhanh hơn (ví dụ: `1.5` = nhanh hơn 50%, `2` = nhanh gấp đôi)
+  - `<1` = Chậm hơn (ví dụ: `0.8` = chậm hơn 20%, `0.5` = chậm một nửa)
+  - **Lưu ý**: Cả player và progress bar sẽ cùng tăng tốc, đảm bảo đồng bộ hoàn toàn
 
 - **Next Scene Name**: Tên scene tiếp theo
   - Ví dụ: `"MainMenu"` hoặc `"PlayScene"`
@@ -699,9 +730,67 @@ Có thể tạo script riêng `FadeTransition.cs` để xử lý fade effect gi�
 
 ### 9.2. Điều Chỉnh Nếu Cần
 
-**Player không di chuyển:**
-- Kiểm tra **Path Start X**, **Path End X**, **Path Y** có đúng không
-- Kiểm tra player Transform position trong Scene view
+**Player không hiển thị hoặc không di chuyển:**
+
+1. **Kiểm tra Player In Canvas setting:**
+   - Nếu player là child của Canvas → ✅ (checked)
+   - Nếu player không trong Canvas → ❌ (unchecked)
+
+2. **Kiểm tra Canvas settings:**
+   - Chọn Canvas chứa player (ví dụ: `CanvasPlayer`)
+   - **Render Mode**: Phải là `Screen Space - Camera`
+   - **Render Camera**: Phải có camera được gán (kéo Main Camera vào)
+   - **Plane Distance**: Phải hợp lý (ví dụ: `10`)
+   - **Sorting Order**: Phải cao hơn Canvas UI (ví dụ: `10`)
+
+3. **Kiểm tra Camera settings:**
+   - Camera phải là **Orthographic**
+   - **Size**: Phù hợp với background (ví dụ: `5`)
+   - **Culling Mask**: Đảm bảo layer của player không bị tắt
+
+4. **Kiểm tra Player Transform:**
+   - Mở Scene view khi đang Play
+   - Chọn `LoadingPlayer` và xem **Transform position**
+   - Kiểm tra **Scale** không phải (0, 0, 0)
+   - Kiểm tra **Sprite Renderer**:
+     - **Sprite** phải được gán
+     - **Color** alpha phải > 0
+     - **Sorting Layer** và **Order in Layer** phải hợp lý
+
+5. **Kiểm tra Path Settings:**
+   - **Path Start X**, **Path End X**, **Path Y**:
+     - Nếu Player In Canvas = ✅: Dùng giá trị camera space (ví dụ: -8 đến 8)
+     - Nếu Player In Canvas = ❌: Dùng giá trị world position
+   - Thử giá trị nhỏ hơn: Path Start X = -5, Path End X = 5
+   - Hoặc giá trị lớn hơn: Path Start X = -10, Path End X = 10
+
+6. **Debug trong Console:**
+   - Script đã tự động log thông tin khi Start
+   - Xem Console để biết:
+     - Canvas name và Plane Distance
+     - Path settings
+     - Player position (nếu uncomment debug log trong UpdatePlayerPosition)
+
+7. **Kiểm tra Z Position (QUAN TRỌNG):**
+   - Nếu player có thay đổi X nhưng không thấy trên scene → **Vấn đề có thể do Z position**
+   - Thử điều chỉnh **Z Offset** trong Path Settings:
+     - Bắt đầu với `0`
+     - Nếu không thấy, thử `1`, `-1`, `0.5`, `-0.5`
+     - Hoặc thử giá trị lớn hơn: `5`, `-5`, `10`, `-10`
+   - Kiểm tra trong Scene view khi Play:
+     - Chọn `LoadingPlayer`
+     - Xem **Transform Position Z**
+     - So sánh với camera Z position
+     - Player Z phải gần camera Z (trong phạm vi Plane Distance)
+   - Kiểm tra Console logs:
+     - Script sẽ log position mỗi 60 frames
+     - Xem Z position có hợp lý không
+
+8. **Kiểm tra nhanh:**
+   - Tạm thời set **Path Start X = 0, Path End X = 0, Path Y = 0, Z Offset = 0**
+   - Player sẽ ở giữa màn hình (nếu setup đúng)
+   - Nếu vẫn không thấy → thử thay đổi **Z Offset** (1, -1, 5, -5)
+   - Nếu vẫn không thấy → kiểm tra Sprite Renderer và Camera
 
 **Progress bar không fill:**
 - Kiểm tra **Progress Bar Fill** và **Progress Bar Container** đã được kéo vào script chưa
