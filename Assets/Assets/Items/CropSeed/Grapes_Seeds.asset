@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Grapes_Seeds
   m_EditorClassIdentifier: 
   itemName: Grapes_Seeds
+  displayName: Grapes Seeds
   icon: {fileID: -1892443648, guid: 9ca932b72617b5d4ca292c57182f47ce, type: 3}
   itemType: 1
   toolType: 0

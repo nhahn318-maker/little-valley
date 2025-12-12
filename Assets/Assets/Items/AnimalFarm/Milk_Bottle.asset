@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Milk_Bottle
   m_EditorClassIdentifier: 
   itemName: Milk_Bottle
+  displayName: Milk Bottle
   icon: {fileID: 21300000, guid: d4ba2238463531f4e95ca401e63a4298, type: 3}
   itemType: 0
   toolType: 0

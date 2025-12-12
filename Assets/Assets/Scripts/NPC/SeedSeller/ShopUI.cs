@@ -33,11 +33,26 @@ public class ShopUI : MonoBehaviour {
 
 
 
+    void Awake()
+    {
+        // Setup exit button listener trong Awake để đảm bảo luôn hoạt động
+        if (buttonExit != null)
+        {
+            buttonExit.onClick.RemoveAllListeners();
+            buttonExit.onClick.AddListener(CloseShop);
+        }
+        else
+        {
+            Debug.LogWarning("[ShopUI] buttonExit chưa được gán trong Inspector!");
+        }
+    }
+
     void OnEnable() {
 		Debug.Log("[ShopUI] OnEnable -> EnsureScrollSetup + BuildList");
         EnsureScrollSetup();
 		BuildList();
 
+        // Đảm bảo exit button listener luôn được setup
         if (buttonExit != null) {
             buttonExit.onClick.RemoveAllListeners();
             buttonExit.onClick.AddListener(CloseShop);
@@ -85,6 +100,13 @@ public class ShopUI : MonoBehaviour {
     public void OpenShop() {
         if (shopPanel != null) shopPanel.SetActive(true);
         if (playerMovement != null) playerMovement.enabled = false;
+        
+        // Đảm bảo exit button listener được setup khi mở shop
+        if (buttonExit != null) {
+            buttonExit.onClick.RemoveAllListeners();
+            buttonExit.onClick.AddListener(CloseShop);
+        }
+        
 		Debug.Log("[ShopUI] OpenShop -> EnsureScrollSetup + BuildList");
 		EnsureScrollSetup();
 		BuildList();
@@ -169,7 +191,8 @@ public class ShopUI : MonoBehaviour {
         {
             if (item == null) continue;
 
-            string name = item.itemName;
+            string name = item.GetDisplayName(); // Dùng displayName để hiển thị
+            string itemNameForLogic = item.itemName; // Giữ itemName cho logic
             Sprite icon = item.icon;
 
             int price = 0;
@@ -183,7 +206,8 @@ public class ShopUI : MonoBehaviour {
 
                 if (sellOnlyShowOwned)
                 {
-                    int have = playerInventory?.slots?.Find(s => s.itemName == name)?.count ?? 0;
+                    // Dùng itemNameForLogic để tìm trong inventory (phải khớp chính xác)
+                    int have = playerInventory?.slots?.Find(s => s.itemName == itemNameForLogic)?.count ?? 0;
                     if (have <= 0) continue;
                 }
             }
@@ -196,7 +220,8 @@ public class ShopUI : MonoBehaviour {
             {
                 row.Setup(ShopMode.Buy, name, price, icon, () =>
                 {
-                    bool ok = shopManager && shopManager.TryBuyByName(name, price);
+                    // Dùng itemNameForLogic cho logic mua (phải khớp chính xác)
+                    bool ok = shopManager && shopManager.TryBuyByName(itemNameForLogic, price);
                     if (!ok) Debug.LogWarning("[ShopUI] Mua không thành công.");
                     else { BuildList(); LoadDataManager.RaiseGoldChanged(); }
                 });
@@ -205,7 +230,8 @@ public class ShopUI : MonoBehaviour {
             {
                 row.Setup(ShopMode.Sell, name, price, icon, () =>
                 {
-                    bool ok = shopManager && shopManager.TrySellByName(name, price);
+                    // Dùng itemNameForLogic cho logic bán (phải khớp chính xác)
+                    bool ok = shopManager && shopManager.TrySellByName(itemNameForLogic, price);
                     if (!ok) Debug.LogWarning("[ShopUI] Bán không thành công.");
                     else { BuildList(); LoadDataManager.RaiseGoldChanged(); }
                 });

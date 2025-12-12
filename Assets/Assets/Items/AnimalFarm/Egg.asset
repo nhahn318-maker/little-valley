@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Egg
   m_EditorClassIdentifier: 
   itemName: Egg
+  displayName: Egg
   icon: {fileID: 21300000, guid: ff7de5680e4a4cc4a8ae5f1435a4348d, type: 3}
   itemType: 2
   toolType: 0

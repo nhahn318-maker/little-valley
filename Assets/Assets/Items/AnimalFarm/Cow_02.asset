@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Cow_02
   m_EditorClassIdentifier: 
   slotId: cow_slot_02
-  displayName: "B\xF2 s\u1EEFa"
+  displayName: Cow
   icon: {fileID: -69372377, guid: 94590a7b517b8bf46a5d3b8313009ba1, type: 3}
   price: 50

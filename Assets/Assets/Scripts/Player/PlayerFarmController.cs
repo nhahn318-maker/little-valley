@@ -889,11 +889,11 @@ public class PlayerFarmController : MonoBehaviour {
     /// </summary>
     private int GetItemCount(string itemName)
     {
-        if (toolbar == null || toolbar.inventory == null || toolbar.inventory.slots == null)
+        if (player == null || player.inventory == null || player.inventory.slots == null)
             return 0;
         
         int count = 0;
-        foreach (var slot in toolbar.inventory.slots)
+        foreach (var slot in player.inventory.slots)
         {
             if (slot.itemName == itemName)
             {

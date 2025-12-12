@@ -28,6 +28,13 @@ public class WarpManager : MonoBehaviour {
         }
         Instance = this;
         CacheAnchors();
+        
+        // Đảm bảo fade panel không block raycasts khi không fade
+        if (fade != null)
+        {
+            fade.blocksRaycasts = false;
+            fade.interactable = false;
+        }
     }
 
     void CacheAnchors()
@@ -570,6 +577,14 @@ public class WarpManager : MonoBehaviour {
     {
         if (!fade) yield break;
         float from = fade.alpha, t = 0f;
+        
+        // Khi bắt đầu fade, bật blocksRaycasts để che UI
+        if (to > 0.01f)
+        {
+            fade.blocksRaycasts = true;
+            fade.interactable = true;
+        }
+        
         while (t < fadeTime)
         {
             t += Time.unscaledDeltaTime;
@@ -577,5 +592,12 @@ public class WarpManager : MonoBehaviour {
             yield return null;
         }
         fade.alpha = to;
+        
+        // Khi fade xong (alpha = 0), tắt blocksRaycasts để không block clicks
+        if (to < 0.01f)
+        {
+            fade.blocksRaycasts = false;
+            fade.interactable = false;
+        }
     }
 }

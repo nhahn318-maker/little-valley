@@ -893,7 +893,7 @@ public class TreeManager : MonoBehaviour
                             // Set spawn time là hiện tại để chúng lớn lên sau 3 ngày từ bây giờ
                             smallTreeSpawnTimes[cell] = currentTime;
                             smallTreeCount++;
-                            Debug.Log($"[TreeManager] Đã tìm thấy small tree tại {cell}, đã thêm vào tracking. Sẽ lớn lên sau {mapping.smallTreeGrowTimeDays} ngày từ bây giờ");
+
                         }
                         break;
                     }

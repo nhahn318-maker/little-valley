@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Chicken_02
   m_EditorClassIdentifier: 
   slotId: chicken_slot_02
-  displayName: "G\xE0 tr\u1EAFng"
+  displayName: Chicken
   icon: {fileID: 1868115858, guid: 301edf1557f51144f90b8ee5e9cb44e6, type: 3}
   price: 50

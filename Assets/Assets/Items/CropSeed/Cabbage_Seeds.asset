@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Cabbage_Seeds
   m_EditorClassIdentifier: 
   itemName: Cabbage_Seeds
+  displayName: Cabbage Seeds
   icon: {fileID: -17013154, guid: 9ca932b72617b5d4ca292c57182f47ce, type: 3}
   itemType: 1
   toolType: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Coop
   m_EditorClassIdentifier: 
   id: coop_t1
-  displayName: "Chu\u1ED3ng g\xE0"
+  displayName: Coop Building
   icon: {fileID: -42579098, guid: 72ab4b51b72d20345809e4bb0dfacb3f, type: 3}
   prefab: {fileID: 9065046106194489159, guid: 6f129c667d996d249a00aa9f39e6d92e, type: 3}
   sizeInCells: {x: 4, y: 3}

@@ -308,7 +308,7 @@ public class CameraFollowPlayer2D : MonoBehaviour {
                 if (target != null)
                 {
                     bool containsPlayer = worldBounds.Contains(new Vector3(target.position.x, target.position.y, 0));
-                    Debug.Log($"[CameraFollowPlayer2D] Player position: {target.position}, Bounds contains player: {containsPlayer}");
+                 
                 }
             }
         }
