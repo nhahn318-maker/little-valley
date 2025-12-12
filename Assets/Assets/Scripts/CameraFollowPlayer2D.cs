@@ -59,7 +59,61 @@ public class CameraFollowPlayer2D : MonoBehaviour {
     void Awake()
     {
         cam = GetComponent<Camera>();
+    }
+    
+    void Start()
+    {
+        // Tự động tìm bounds phù hợp dựa trên location hiện tại khi start game
+        if (useMultipleBounds && mapBoundsConfigs != null && mapBoundsConfigs.Length > 0)
+        {
+            AutoFindBoundsFromLocation();
+        }
+        
         RebuildBounds();
+    }
+    
+    /// <summary>
+    /// Tự động tìm bounds phù hợp dựa trên location hiện tại (gọi khi start game)
+    /// </summary>
+    private void AutoFindBoundsFromLocation()
+    {
+        var locManager = FindObjectOfType<LocationManager>();
+        if (locManager == null) return;
+        
+        string currentLocationId = locManager.currentId;
+        if (string.IsNullOrEmpty(currentLocationId)) return;
+        
+        // Tìm bounds config phù hợp với location hiện tại
+        for (int i = 0; i < mapBoundsConfigs.Length; i++)
+        {
+            var config = mapBoundsConfigs[i];
+            if (config == null) continue;
+            
+            // Kiểm tra theo tên
+            if (!string.IsNullOrEmpty(config.name) && 
+                (config.name.Contains(currentLocationId) || currentLocationId.Contains(config.name)))
+            {
+                currentBoundsIndex = i;
+                Debug.Log($"[CameraFollowPlayer2D] Tự động chọn bounds index {i} ('{config.name}') cho location '{currentLocationId}'");
+                return;
+            }
+            
+            // Kiểm tra theo boundsRoot
+            var locationRoot = locManager.GetRoot(currentLocationId);
+            if (locationRoot != null && config.boundsRoot != null && config.boundsRoot == locationRoot.transform)
+            {
+                currentBoundsIndex = i;
+                Debug.Log($"[CameraFollowPlayer2D] Tự động chọn bounds index {i} ('{config.name}') cho location '{currentLocationId}'");
+                return;
+            }
+        }
+        
+        // Nếu không tìm thấy, dùng index 0 (map ngoài) làm mặc định
+        if (currentBoundsIndex < 0 || currentBoundsIndex >= mapBoundsConfigs.Length || mapBoundsConfigs[currentBoundsIndex] == null)
+        {
+            currentBoundsIndex = 0;
+            Debug.Log($"[CameraFollowPlayer2D] Không tìm thấy bounds phù hợp, dùng index 0 làm mặc định");
+        }
     }
 
     /// <summary>
@@ -93,11 +147,22 @@ public class CameraFollowPlayer2D : MonoBehaviour {
     private bool RebuildBoundsFromConfig(MapBoundsConfig config)
     {
         // 1) Ưu tiên collider vì ổn định theo biên di chuyển thực tế
+        // Kiểm tra collider có active và enabled không (chỉ dùng bounds khi collider active)
         if (config.worldCollider != null)
         {
-            worldBounds = config.worldCollider.bounds;
-            hasBounds = true;
-            return true;
+            // Chỉ dùng bounds nếu collider đang active trong hierarchy
+            if (config.worldCollider.gameObject.activeInHierarchy && config.worldCollider.enabled)
+            {
+                worldBounds = config.worldCollider.bounds;
+                hasBounds = true;
+                Debug.Log($"[CameraFollowPlayer2D] Đã set bounds từ worldCollider '{config.worldCollider.name}': center={worldBounds.center}, size={worldBounds.size}");
+                return true;
+            }
+            else
+            {
+                Debug.LogWarning($"[CameraFollowPlayer2D] worldCollider '{config.worldCollider.name}' không active hoặc disabled. activeInHierarchy={config.worldCollider.gameObject.activeInHierarchy}, enabled={config.worldCollider.enabled}");
+            }
+            // Nếu collider không active, bỏ qua và thử nguồn khác
         }
 
         // 2) Lấy đúng bounds theo 1 tilemap gốc (Ground) để khít lưới
@@ -228,8 +293,24 @@ public class CameraFollowPlayer2D : MonoBehaviour {
             float minY = worldBounds.min.y + halfH + padY;
             float maxY = worldBounds.max.y - halfH - padY;
 
+            float oldX = pos.x;
+            float oldY = pos.y;
+            
             pos.x = tooNarrow ? worldBounds.center.x : Mathf.Clamp(pos.x, minX, maxX);
             pos.y = tooShort ? worldBounds.center.y : Mathf.Clamp(pos.y, minY, maxY);
+            
+            // Debug log nếu camera bị clamp hoặc bounds có vấn đề
+            if (Mathf.Abs(oldX - pos.x) > 0.01f || Mathf.Abs(oldY - pos.y) > 0.01f || 
+                (target != null && !worldBounds.Contains(new Vector3(target.position.x, target.position.y, 0))))
+            {
+                Debug.Log($"[CameraFollowPlayer2D] Bounds info: center={worldBounds.center}, size={worldBounds.size}, min={worldBounds.min}, max={worldBounds.max}");
+                Debug.Log($"[CameraFollowPlayer2D] Clamp range: X=[{minX:F2}, {maxX:F2}], Y=[{minY:F2}, {maxY:F2}]");
+                if (target != null)
+                {
+                    bool containsPlayer = worldBounds.Contains(new Vector3(target.position.x, target.position.y, 0));
+                    Debug.Log($"[CameraFollowPlayer2D] Player position: {target.position}, Bounds contains player: {containsPlayer}");
+                }
+            }
         }
 
         transform.position = pos;
@@ -354,8 +435,24 @@ public class CameraFollowPlayer2D : MonoBehaviour {
 
         currentBoundsIndex = index;
         RebuildBounds();
+        
+        // Debug bounds info
+        if (hasBounds)
+        {
+            Debug.Log($"[CameraFollowPlayer2D] Đã chuyển sang map bounds: {mapBoundsConfigs[index].name} (index: {index})");
+            Debug.Log($"[CameraFollowPlayer2D] Bounds: center={worldBounds.center}, size={worldBounds.size}, min={worldBounds.min}, max={worldBounds.max}");
+            if (target != null)
+            {
+                bool containsPlayer = worldBounds.Contains(new Vector3(target.position.x, target.position.y, 0));
+                Debug.Log($"[CameraFollowPlayer2D] Player position: {target.position}, Bounds contains player: {containsPlayer}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"[CameraFollowPlayer2D] Đã chuyển sang map bounds: {mapBoundsConfigs[index].name} (index: {index}) NHƯNG KHÔNG CÓ BOUNDS!");
+        }
+        
         SnapToTarget();
-        Debug.Log($"[CameraFollowPlayer2D] Đã chuyển sang map bounds: {mapBoundsConfigs[index].name} (index: {index})");
     }
 
     /// <summary>

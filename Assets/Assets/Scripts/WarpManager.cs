@@ -83,6 +83,7 @@ public class WarpManager : MonoBehaviour {
 
     IEnumerator CoWarp(string locationId, string anchorId, Vector3 fallbackPos, bool keepCurrentLocationActive, string keepLocationOverride)
     {
+        Debug.Log($"[WarpManager] Bắt đầu warp đến location: '{locationId}', anchor: '{anchorId}'");
         if (fade) yield return CoFade(1f);
 
         var rb = player.GetComponent<Rigidbody2D>();
@@ -198,35 +199,116 @@ public class WarpManager : MonoBehaviour {
                 int foundIndex = -1;
                 
                 // Tìm bounds config phù hợp dựa trên location root
+                // Bước 1: Tìm exact match trước (ưu tiên cao nhất)
                 for (int i = 0; i < cameraFollow.mapBoundsConfigs.Length; i++)
                 {
                     var config = cameraFollow.mapBoundsConfigs[i];
                     if (config == null) continue;
                     
-                    // Kiểm tra xem boundsRoot có khớp không
-                    if (config.boundsRoot != null && toRoot != null && config.boundsRoot == toRoot.transform)
+                    // Ưu tiên 1: Exact match theo tên (chính xác nhất)
+                    if (!string.IsNullOrEmpty(config.name) && !string.IsNullOrEmpty(locationId))
                     {
-                        foundIndex = i;
-                        break;
-                    }
-                    
-                    // Kiểm tra xem worldCollider có khớp không
-                    if (config.worldCollider != null && toRoot != null)
-                    {
-                        var col = toRoot.GetComponentInChildren<Collider2D>(true);
-                        if (col != null && col == config.worldCollider)
+                        // So sánh không phân biệt hoa thường và loại bỏ khoảng trắng
+                        string configName = config.name.Trim().ToLower();
+                        string locId = locationId.Trim().ToLower();
+                        
+                        // CHỈ dùng exact match cho tên để tránh match sai
+                        if (configName == locId)
                         {
                             foundIndex = i;
+                            Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo exact match: '{config.name}' = '{locationId}'");
+                            break;
+                        }
+                    }
+                }
+                
+                // Bước 2: Nếu không có exact match, tìm theo các tiêu chí khác
+                if (foundIndex < 0)
+                {
+                    for (int i = 0; i < cameraFollow.mapBoundsConfigs.Length; i++)
+                    {
+                        var config = cameraFollow.mapBoundsConfigs[i];
+                        if (config == null) continue;
+                    
+                    // Ưu tiên 2: Partial match theo tên (contains) - dùng khi exact match không tìm thấy
+                    if (!string.IsNullOrEmpty(config.name) && !string.IsNullOrEmpty(locationId))
+                    {
+                        string configName = config.name.Trim().ToLower();
+                        string locId = locationId.Trim().ToLower();
+                        
+                        // Kiểm tra partial match (contains)
+                        if (configName.Contains(locId) || locId.Contains(configName))
+                        {
+                            foundIndex = i;
+                            Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo partial match: '{config.name}' chứa '{locationId}' hoặc ngược lại");
                             break;
                         }
                     }
                     
-                    // Kiểm tra theo tên locationId (nếu config name khớp với locationId hoặc chứa locationId)
-                    if (!string.IsNullOrEmpty(config.name) && 
-                        (config.name.Contains(locationId) || locationId.Contains(config.name)))
+                    // Ưu tiên 3: Kiểm tra xem boundsRoot có khớp không
+                    if (config.boundsRoot != null && toRoot != null && config.boundsRoot == toRoot.transform)
                     {
                         foundIndex = i;
+                        Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo boundsRoot");
                         break;
+                    }
+                    
+                    // Ưu tiên 4: Kiểm tra xem worldCollider có khớp không
+                    if (config.worldCollider != null)
+                    {
+                        // Kiểm tra collider có trong toRoot không
+                        if (toRoot != null)
+                        {
+                            var firstCol = toRoot.GetComponentInChildren<Collider2D>(true);
+                            if (firstCol != null && firstCol == config.worldCollider)
+                            {
+                                foundIndex = i;
+                                Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo worldCollider trong toRoot");
+                                break;
+                            }
+                            
+                            // Tìm tất cả colliders trong toRoot và kiểm tra tên
+                            var allCols = toRoot.GetComponentsInChildren<Collider2D>(true);
+                            foreach (var childCol in allCols)
+                            {
+                                if (childCol == config.worldCollider)
+                                {
+                                    foundIndex = i;
+                                    Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo worldCollider '{config.worldCollider.name}' trong toRoot '{toRoot.name}'");
+                                    break;
+                                }
+                            }
+                            if (foundIndex >= 0) break;
+                        }
+                        // Hoặc kiểm tra collider có parent là toRoot không
+                        if (toRoot != null && config.worldCollider.transform.IsChildOf(toRoot.transform))
+                        {
+                            foundIndex = i;
+                            Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo worldCollider là child của toRoot");
+                            break;
+                        }
+                        // Hoặc kiểm tra collider có cùng parent với toRoot (cùng location)
+                        if (toRoot != null && config.worldCollider.transform.parent == toRoot.transform)
+                        {
+                            foundIndex = i;
+                            Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo worldCollider cùng parent với toRoot");
+                            break;
+                        }
+                        // Hoặc kiểm tra collider có tên chứa locationId (chỉ dùng nếu không có exact match)
+                        if (!string.IsNullOrEmpty(locationId))
+                        {
+                            string colliderName = config.worldCollider.name.ToLower();
+                            string locIdLower = locationId.ToLower();
+                            
+                            // Chỉ match nếu collider name chứa locationId HOẶC locationId chứa collider name (nhưng ưu tiên collider name chứa locationId)
+                            if (colliderName.Contains(locIdLower))
+                            {
+                                foundIndex = i;
+                                Debug.Log($"[WarpManager] Tìm thấy bounds config index {i} theo tên worldCollider: '{config.worldCollider.name}' chứa locationId '{locationId}'");
+                                break;
+                            }
+                        }
+                    }
                     }
                 }
                 
@@ -237,8 +319,42 @@ public class WarpManager : MonoBehaviour {
                 }
                 else
                 {
-                    Debug.LogWarning($"[WarpManager] Không tìm thấy bounds config phù hợp cho location '{locationId}'. Camera sẽ dùng bounds hiện tại.");
-                    cameraFollow.RebuildBounds();
+                    Debug.LogWarning($"[WarpManager] Không tìm thấy bounds config phù hợp cho location '{locationId}'. Đang fallback về index 0 (map ngoài)...");
+                    
+                    // Fallback: Nếu không tìm thấy bounds config, chuyển về index 0 (map ngoài)
+                    // Đảm bảo index 0 hợp lệ trước khi chuyển
+                    if (cameraFollow.mapBoundsConfigs != null && cameraFollow.mapBoundsConfigs.Length > 0 && cameraFollow.mapBoundsConfigs[0] != null)
+                    {
+                        cameraFollow.SwitchToBounds(0);
+                        Debug.Log($"[WarpManager] Đã fallback về map bounds index 0 cho location '{locationId}'");
+                    }
+                    else
+                    {
+                        // Nếu index 0 không hợp lệ, thử rebuild bounds từ toRoot (backward compatibility)
+                        if (toRoot != null)
+                        {
+                            // Tìm collider trong toRoot để dùng làm bounds
+                            var col = toRoot.GetComponentInChildren<Collider2D>(true);
+                            if (col != null)
+                            {
+                                cameraFollow.SetBoundsSources(col, null, toRoot.transform);
+                                cameraFollow.RebuildBounds();
+                                Debug.Log($"[WarpManager] Đã rebuild bounds từ collider '{col.name}' trong toRoot '{toRoot.name}' cho location '{locationId}'");
+                            }
+                            else
+                            {
+                                // Nếu không có collider, dùng boundsRoot
+                                cameraFollow.SetBoundsSources(null, null, toRoot.transform);
+                                cameraFollow.RebuildBounds();
+                                Debug.Log($"[WarpManager] Đã rebuild bounds từ boundsRoot '{toRoot.name}' cho location '{locationId}'");
+                            }
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"[WarpManager] toRoot là null và index 0 không hợp lệ, không thể rebuild bounds. Camera sẽ dùng bounds hiện tại.");
+                            cameraFollow.RebuildBounds();
+                        }
+                    }
                 }
             }
             else

@@ -176,6 +176,12 @@ public class PlayerFarmController : MonoBehaviour {
         {
             Season currentSeason = seasonManager.GetCurrentSeason();
             string seasonName = seasonManager.GetSeasonName(currentSeason);
+            string[] availableSeasons = GetAvailableSeasonsForCrop(cropType);
+            string cropName = GetCropName(cropType);
+            
+            // Hiển thị dialog thông báo
+            NotificationDialog.ShowCropSeasonError(cropName, seasonName, availableSeasons);
+            
             Debug.Log($"Không thể trồng {cropType} vào mùa {seasonName}. Hãy đợi mùa phù hợp.");
             return;
         }
@@ -198,6 +204,10 @@ public class PlayerFarmController : MonoBehaviour {
             // phải có hạt
             if (!TryConsumeItem(seedName, 1))
             {
+                // Hiển thị dialog thông báo không đủ hạt giống
+                int currentCount = GetItemCount(seedName);
+                NotificationDialog.ShowInsufficientItemError(seedName, 1, currentCount);
+                
                 Debug.Log($"Không đủ hạt giống: {seedName}");
                 return;
             }
@@ -803,5 +813,93 @@ public class PlayerFarmController : MonoBehaviour {
         if (selected.itemType == ItemType.Tool) return false;
         if (TryGetSelectedSeedCropType(out _, out _)) return false;
         return string.IsNullOrEmpty(toolbar?.GetSelectedItemName());
+    }
+    
+    /// <summary>
+    /// Lấy danh sách mùa có thể trồng crop (dạng tên tiếng Việt)
+    /// </summary>
+    private string[] GetAvailableSeasonsForCrop(CropType cropType)
+    {
+        if (seasonManager == null) return new string[] { "Tất cả" };
+        
+        List<string> seasons = new List<string>();
+        
+        switch (cropType)
+        {
+            case CropType.Beetroot:
+            case CropType.Cabbage:
+                seasons.Add(seasonManager.GetSeasonName(Season.Spring));
+                seasons.Add(seasonManager.GetSeasonName(Season.Fall));
+                break;
+            
+            case CropType.Tomato:
+            case CropType.Watermelon:
+                seasons.Add(seasonManager.GetSeasonName(Season.Summer));
+                break;
+            
+            case CropType.Strawberry:
+                seasons.Add(seasonManager.GetSeasonName(Season.Spring));
+                seasons.Add(seasonManager.GetSeasonName(Season.Summer));
+                break;
+            
+            case CropType.Grapes:
+                seasons.Add(seasonManager.GetSeasonName(Season.Summer));
+                seasons.Add(seasonManager.GetSeasonName(Season.Fall));
+                break;
+            
+            case CropType.Pumpkin:
+                seasons.Add(seasonManager.GetSeasonName(Season.Fall));
+                break;
+            
+            case CropType.Grain:
+                seasons.Add(seasonManager.GetSeasonName(Season.Spring));
+                seasons.Add(seasonManager.GetSeasonName(Season.Summer));
+                seasons.Add(seasonManager.GetSeasonName(Season.Fall));
+                break;
+            
+            default:
+                seasons.Add("Tất cả");
+                break;
+        }
+        
+        return seasons.ToArray();
+    }
+    
+    /// <summary>
+    /// Lấy tên crop (tiếng Việt)
+    /// </summary>
+    private string GetCropName(CropType cropType)
+    {
+        switch (cropType)
+        {
+            case CropType.Beetroot: return "Củ dền";
+            case CropType.Cabbage: return "Bắp cải";
+            case CropType.Tomato: return "Cà chua";
+            case CropType.Watermelon: return "Dưa hấu";
+            case CropType.Strawberry: return "Dâu tây";
+            case CropType.Grapes: return "Nho";
+            case CropType.Pumpkin: return "Bí ngô";
+            case CropType.Grain: return "Lúa";
+            default: return cropType.ToString();
+        }
+    }
+    
+    /// <summary>
+    /// Lấy số lượng item trong inventory
+    /// </summary>
+    private int GetItemCount(string itemName)
+    {
+        if (toolbar == null || toolbar.inventory == null || toolbar.inventory.slots == null)
+            return 0;
+        
+        int count = 0;
+        foreach (var slot in toolbar.inventory.slots)
+        {
+            if (slot.itemName == itemName)
+            {
+                count += slot.count;
+            }
+        }
+        return count;
     }
 }

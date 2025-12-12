@@ -31,13 +31,43 @@ public class LocationManager : MonoBehaviour {
         
         if (!foundTarget)
         {
-            Debug.LogError($"[LocationManager] Không tìm thấy location '{id}' trong danh sách locations!\n" +
-                $"Danh sách locations hiện có: {string.Join(", ", System.Array.ConvertAll(locations, l => l.id))}\n" +
-                $"Vui lòng kiểm tra:\n" +
-                $"1. Location '{id}' đã được add vào LocationManager.locations chưa?\n" +
-                $"2. Location ID có đúng chính xác không? (phân biệt hoa thường)\n" +
-                $"3. Location root có được assign không?");
-            return;
+            // Thử fallback: Nếu location không tìm thấy, thử tìm location tương tự
+            // Ví dụ: "CoopOutside" -> "Outside", "BarnOutside" -> "Outside"
+            string fallbackId = null;
+            if (id.Contains("Outside"))
+            {
+                fallbackId = "Outside";
+            }
+            else if (id.Contains("Inside") && !id.Contains("Coop") && !id.Contains("Barn"))
+            {
+                fallbackId = "Inside";
+            }
+            
+            if (!string.IsNullOrEmpty(fallbackId))
+            {
+                // Kiểm tra xem fallback location có tồn tại không
+                foreach (var l in locations)
+                {
+                    if (l.id == fallbackId)
+                    {
+                        Debug.LogWarning($"[LocationManager] Không tìm thấy location '{id}', đang dùng fallback location '{fallbackId}'");
+                        id = fallbackId; // Thay đổi id để dùng fallback
+                        foundTarget = true;
+                        break;
+                    }
+                }
+            }
+            
+            if (!foundTarget)
+            {
+                Debug.LogError($"[LocationManager] Không tìm thấy location '{id}' trong danh sách locations!\n" +
+                    $"Danh sách locations hiện có: {string.Join(", ", System.Array.ConvertAll(locations, l => l.id))}\n" +
+                    $"Vui lòng kiểm tra:\n" +
+                    $"1. Location '{id}' đã được add vào LocationManager.locations chưa?\n" +
+                    $"2. Location ID có đúng chính xác không? (phân biệt hoa thường)\n" +
+                    $"3. Location root có được assign không?");
+                return;
+            }
         }
 
         Debug.Log($"[LocationManager] Bật location '{id}' (giữ nguyên các maps khác)");

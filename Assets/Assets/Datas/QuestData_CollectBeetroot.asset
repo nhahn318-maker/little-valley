@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83e6b903efe45ad4d981886c2d38c243, type: 3}
+  m_Name: QuestData_CollectBeetroot
+  m_EditorClassIdentifier: 
+  questId: quest_collect_beetroot_02
+  questName: "thu th\u1EADp c\u1EE7 d\u1EC1n"
+  description: "Thu th\u1EADp 5 c\u1EE7 d\u1EC1n \u0111\u1EC3 ho\xE0n th\xE0nh quest\r\n"
+  requiredItemName: Beetroot
+  requiredQuantity: 5
+  goldReward: 500
+  questType: 0

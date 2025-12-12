@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 public class ManualSaveButton : MonoBehaviour
 {
-    [SerializeField] private TileMapManager tileMapManager;
+    [SerializeField] private SaveManager saveManager;
     [SerializeField] private Button button;
 
     private void Awake()
@@ -15,6 +15,10 @@ public class ManualSaveButton : MonoBehaviour
             button.onClick.AddListener(OnSaveClicked);
         else
             Debug.LogWarning("[ManualSaveButton] Không tìm thấy Button để đăng ký sự kiện.");
+        
+        // Tự động tìm SaveManager
+        if (saveManager == null)
+            saveManager = FindObjectOfType<SaveManager>();
     }
 
     private void OnDestroy()
@@ -30,18 +34,19 @@ public class ManualSaveButton : MonoBehaviour
 
     private void OnSaveClicked()
     {
-        if (tileMapManager == null)
+        if (saveManager == null)
         {
-            tileMapManager = FindObjectOfType<TileMapManager>();
-            if (tileMapManager == null)
+            saveManager = FindObjectOfType<SaveManager>();
+            if (saveManager == null)
             {
-                Debug.LogWarning("[ManualSaveButton] Không tìm thấy TileMapManager để lưu dữ liệu.");
+                Debug.LogWarning("[ManualSaveButton] Không tìm thấy SaveManager để lưu dữ liệu.");
                 return;
             }
         }
 
-        tileMapManager.ForceSaveMapNow();
-        Debug.Log("[ManualSaveButton] Save triggered.");
+        // Lưu tất cả dữ liệu lên Firebase
+        saveManager.SaveAll();
+        Debug.Log("[ManualSaveButton] Save all data triggered.");
     }
 }
 
