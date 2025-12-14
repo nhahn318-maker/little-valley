@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
@@ -14,8 +15,11 @@ public class NotificationDialog : MonoBehaviour
     [Tooltip("Text hiển thị message")]
     public TextMeshProUGUI messageText;
     
+    [Tooltip("Button đóng dialog (optional - nếu có thì không auto close)")]
+    public Button closeButton;
+    
     [Header("Settings")]
-    [Tooltip("Thời gian tự động đóng dialog (giây)")]
+    [Tooltip("Thời gian tự động đóng dialog (giây). Nếu có closeButton thì không dùng auto close")]
     public float autoCloseTime = 3f;
     
     [Tooltip("Tốc độ fade in/out")]
@@ -26,6 +30,9 @@ public class NotificationDialog : MonoBehaviour
     private Coroutine autoCloseCoroutine;
     
     public static NotificationDialog Instance { get; private set; }
+    
+    // Event khi dialog đóng
+    public System.Action OnDialogClosed;
     
     void Awake()
     {
@@ -45,6 +52,14 @@ public class NotificationDialog : MonoBehaviour
         if (canvasGroup == null && dialogPanel != null)
         {
             canvasGroup = dialogPanel.AddComponent<CanvasGroup>();
+        }
+        
+        // Setup close button nếu có
+        if (closeButton != null)
+        {
+            closeButton.onClick.AddListener(CloseDialog);
+            // Ẩn button ban đầu
+            closeButton.gameObject.SetActive(false);
         }
         
         // Ẩn dialog ban đầu
@@ -100,11 +115,19 @@ public class NotificationDialog : MonoBehaviour
             canvasGroup.alpha = targetAlpha;
         }
         
-        // Auto close
-        float autoClose = customAutoCloseTime >= 0 ? customAutoCloseTime : autoCloseTime;
-        if (autoClose > 0)
+        // Hiển thị close button nếu có (không auto close)
+        if (closeButton != null)
         {
-            autoCloseCoroutine = StartCoroutine(AutoCloseCoroutine(autoClose));
+            closeButton.gameObject.SetActive(true);
+        }
+        else
+        {
+            // Auto close nếu không có button
+            float autoClose = customAutoCloseTime >= 0 ? customAutoCloseTime : autoCloseTime;
+            if (autoClose > 0)
+            {
+                autoCloseCoroutine = StartCoroutine(AutoCloseCoroutine(autoClose));
+            }
         }
     }
     
@@ -151,7 +174,22 @@ public class NotificationDialog : MonoBehaviour
         if (dialogPanel != null)
             dialogPanel.SetActive(false);
         
+        // Ẩn close button
+        if (closeButton != null)
+            closeButton.gameObject.SetActive(false);
+        
         isShowing = false;
+        
+        // Bắn event khi đóng
+        OnDialogClosed?.Invoke();
+    }
+    
+    /// <summary>
+    /// Hiển thị dialog với message và button đóng (không auto close)
+    /// </summary>
+    public void ShowMessageWithButton(string message)
+    {
+        ShowMessage(message, 0f); // 0 = không auto close
     }
     
     /// <summary>

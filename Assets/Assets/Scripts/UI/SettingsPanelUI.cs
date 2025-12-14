@@ -9,9 +9,15 @@ public class SettingsPanelUI : MonoBehaviour
     [SerializeField] private Button closeButton;
     [SerializeField] private Button saveButton;
     [SerializeField] private ManualSaveButton manualSaveHandler;
+    
+    // Public properties để CursorHoverManager có thể truy cập
+    public GameObject PanelRoot => panelRoot;
+    public Button SettingsButton => settingsButton;
 
     [Header("Behavior")]
     [SerializeField] private bool hidePanelOnStart = true;
+    
+    private RectTransform settingsButtonRect;
 
     private void Awake()
     {
@@ -22,7 +28,10 @@ public class SettingsPanelUI : MonoBehaviour
             panelRoot.SetActive(false);
 
         if (settingsButton != null)
+        {
             settingsButton.onClick.AddListener(TogglePanel);
+            settingsButtonRect = settingsButton.GetComponent<RectTransform>();
+        }
         else
             Debug.LogWarning("[SettingsPanelUI] Chưa gán button Settings.");
 

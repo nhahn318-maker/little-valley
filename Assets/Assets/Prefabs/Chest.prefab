@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 5096369775711323514}
   - component: {fileID: 2236449131084601733}
   - component: {fileID: 8468890958027321916}
+  - component: {fileID: 1685418610438583571}
   m_Layer: 6
   m_Name: Chest
   m_TagString: Chest
@@ -111,6 +112,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   slotCount: 24
+--- !u!114 &1685418610438583571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2423464936622731871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d722d5dea5bf65f47a09ed311aa006cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  modeOfCursor: 1
 --- !u!1 &3798604341144590214
 GameObject:
   m_ObjectHideFlags: 0

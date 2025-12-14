@@ -243,6 +243,48 @@ public class QuestUI : MonoBehaviour
         gameObject.SetActive(false);
     }
     
+    /// <summary>
+    /// Method để gán vào onClick của button - Toggle quest UI (mở/đóng)
+    /// </summary>
+    public void ToggleQuestUI()
+    {
+        bool show = !gameObject.activeSelf;
+        
+        if (show)
+        {
+            // Đảm bảo tất cả parents đều active
+            Transform parent = transform.parent;
+            while (parent != null)
+            {
+                if (!parent.gameObject.activeSelf)
+                {
+                    parent.gameObject.SetActive(true);
+                }
+                parent = parent.parent;
+            }
+            
+            // Kiểm tra Canvas
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas != null && !canvas.gameObject.activeSelf)
+            {
+                canvas.gameObject.SetActive(true);
+            }
+            
+            // Cập nhật quest progress trước khi hiển thị
+            if (questManager != null)
+            {
+                questManager.UpdateAllQuestProgress();
+            }
+        }
+        
+        gameObject.SetActive(show);
+        
+        if (show)
+        {
+            RefreshUI();
+        }
+    }
+    
     // Event handlers
     void OnQuestAssigned(Quest quest)
     {

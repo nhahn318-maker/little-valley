@@ -126,7 +126,7 @@ TextureImporter:
         width: 20
         height: 7
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -134,6 +134,27 @@ TextureImporter:
       bones: []
       spriteID: 4df6271ed16498f43821954edbdb5a20
       internalID: -1739545101
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Door, windows, and chimney_2
+      rect:
+        serializedVersion: 2
+        x: 38
+        y: 68
+        width: 20
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2aedadf400bf7eb43895ba5176c6ed2b
+      internalID: -875530918
       vertices: []
       indices: 
       edges: []
@@ -151,6 +172,7 @@ TextureImporter:
     nameFileIdTable:
       Door, windows, and chimney_0: 437958666
       Door, windows, and chimney_1: -1739545101
+      Door, windows, and chimney_2: -875530918
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

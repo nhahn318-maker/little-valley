@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine.Tilemaps;
 
 public class PlayerMovement : MonoBehaviour {
@@ -184,7 +185,47 @@ public class PlayerMovement : MonoBehaviour {
             Debug.Log("[PlayerMovement] Left click detected");
             if (IsPointerOverToolbar())
             {
-                Debug.Log("[PlayerMovement] Click bị chặn vì đang ở Toolbar.");
+                // Kiểm tra xem có phải click vào UI element (Slot_UI, Button) không
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                {
+                    // Raycast để kiểm tra xem click có trúng UI element không
+                    PointerEventData pointerData = new PointerEventData(EventSystem.current)
+                    {
+                        position = Input.mousePosition
+                    };
+                    List<RaycastResult> results = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointerData, results);
+                    
+                    Debug.Log($"[PlayerMovement] Raycast results count: {results.Count}");
+                    
+                    // Nếu click vào Slot_UI hoặc Button, cho phép UI xử lý
+                    bool clickedOnUIElement = false;
+                    foreach (var result in results)
+                    {
+                        var slotUI = result.gameObject.GetComponent<Slot_UI>();
+                        var button = result.gameObject.GetComponent<Button>();
+                        var slotUIParent = result.gameObject.GetComponentInParent<Slot_UI>();
+                        var buttonParent = result.gameObject.GetComponentInParent<Button>();
+                        
+                        Debug.Log($"[PlayerMovement] Raycast hit: {result.gameObject.name}, Slot_UI: {slotUI != null}, Button: {button != null}, Slot_UI Parent: {slotUIParent != null}, Button Parent: {buttonParent != null}");
+                        
+                        if (slotUI != null || button != null || slotUIParent != null || buttonParent != null)
+                        {
+                            clickedOnUIElement = true;
+                            Debug.Log($"[PlayerMovement] ✅ Click vào UI element: {result.gameObject.name}, cho phép UI xử lý");
+                            break;
+                        }
+                    }
+                    
+                    if (clickedOnUIElement)
+                    {
+                        // Cho phép UI xử lý click, không chặn
+                        Debug.Log("[PlayerMovement] Cho phép UI xử lý click, không chặn di chuyển player");
+                        return;
+                    }
+                }
+                
+                Debug.Log("[PlayerMovement] ❌ Click bị chặn vì đang ở Toolbar (không phải UI element).");
                 CancelMouseMovement();
                 return;
             }
