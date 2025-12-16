@@ -17,6 +17,7 @@ public class LoadDataManager : MonoBehaviour {
     // === Event để HUD và UI lắng nghe ===
     public static event Action<int> OnGoldChanged;
     public static event Action<string> OnNameChanged;
+    public static event Action OnUserDataLoaded; // Event khi user data đã load xong
 
 
 
@@ -37,6 +38,24 @@ public class LoadDataManager : MonoBehaviour {
 
         GetUserIngame();
     }
+    
+    private void OnEnable()
+    {
+        // Reload data khi scene mới load (đảm bảo có data mới nhất)
+        if (firebaseUser != null)
+        {
+            StartCoroutine(ReloadDataOnSceneLoad());
+        }
+    }
+    
+    private IEnumerator ReloadDataOnSceneLoad()
+    {
+        // Đợi một frame để đảm bảo scene đã load xong
+        yield return null;
+        
+        // Reload data từ Firebase
+        GetUserIngame();
+    }
 
     public void GetUserIngame()
     {
@@ -48,17 +67,21 @@ public class LoadDataManager : MonoBehaviour {
                 if (snapshot.Exists)
                 {
                     userInGame = JsonConvert.DeserializeObject<User>(snapshot.GetRawJsonValue());
-                    Debug.Log($"[LoadDataManager] Loaded Name={userInGame.Name}, Gold={userInGame.Gold}, Diamond={userInGame.Diamond}");
                 }
                 else
                 {
                     Debug.LogWarning("Profile node not found, tạo mặc định.");
                     userInGame = new User { Name = "", Gold = 0, Diamond = 0 };
                 }
+                
+                // Bắn event khi data đã load xong
+                OnUserDataLoaded?.Invoke();
             }
             else
             {
                 Debug.LogError("Failed to read data: " + task.Exception);
+                // Vẫn bắn event để UI có thể xử lý
+                OnUserDataLoaded?.Invoke();
             }
         });
     }

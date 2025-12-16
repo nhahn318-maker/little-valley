@@ -54,13 +54,6 @@ public class LoadingScreenManager : MonoBehaviour
         }
         else
         {
-            // Debug: Log player position và settings
-            Canvas canvas = playerTransform.GetComponentInParent<Canvas>();
-            if (canvas != null)
-            {
-                Debug.Log($"[LoadingScreenManager] Player in Canvas: {canvas.name}, Render Mode: {canvas.renderMode}, Plane Distance: {canvas.planeDistance}");
-            }
-            Debug.Log($"[LoadingScreenManager] Player In Canvas setting: {playerInCanvas}, Path Start X: {pathStartX}, Path End X: {pathEndX}, Path Y: {pathY}");
         }
         
         if (progressBarFill == null)
@@ -178,14 +171,6 @@ public class LoadingScreenManager : MonoBehaviour
         // Debug log (có thể comment lại sau khi fix xong)
         if (Time.frameCount % 60 == 0) // Log mỗi 60 frames để không spam
         {
-            if (playerInCanvas)
-            {
-                Debug.Log($"[LoadingScreenManager] Local Position: {playerTransform.localPosition}, World Position: {playerTransform.position}, Input: ({pos.x}, {pos.y}, {pos.z})");
-            }
-            else
-            {
-                Debug.Log($"[LoadingScreenManager] World Position: {playerTransform.position}, Input: ({pos.x}, {pos.y}, {pos.z})");
-            }
         }
     }
     

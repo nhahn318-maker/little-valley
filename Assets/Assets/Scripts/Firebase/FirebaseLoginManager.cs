@@ -1,6 +1,7 @@
 ﻿using Firebase;
 using Firebase.Auth;
 using Firebase.Extensions;
+using Newtonsoft.Json;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -99,8 +100,28 @@ public class FirebaseLoginManager : MonoBehaviour {
                 User userIngame = new User("", 100, 50, mapInGame);
 
                 FirebaseUser firebaseUser = task.Result.User;
-                //Lưu thông tin người dùng vào Firebase Database
-                databaseManager.WriteDatabase("Users/" + firebaseUser.UserId, userIngame.ToString());
+                
+                // Lưu thông tin người dùng vào Firebase Database
+                // Lưu vào profile để khớp với cách LoadDataManager load data
+                string userId = firebaseUser.UserId;
+                
+                // Lưu profile data (Name, Gold, Diamond)
+                var profileData = new Dictionary<string, object>
+                {
+                    { "Name", userIngame.Name },
+                    { "Gold", userIngame.Gold },
+                    { "Diamond", userIngame.Diamond }
+                };
+                databaseManager.WriteObject($"Users/{userId}/profile", profileData);
+                
+                // Lưu mapInGame riêng (nếu cần)
+                if (userIngame.mapInGame != null)
+                {
+                    string mapJson = JsonConvert.SerializeObject(userIngame.mapInGame);
+                    databaseManager.WriteRawJson($"Users/{userId}/mapInGame", mapJson);
+                }
+                
+                Debug.Log($"[FirebaseLoginManager] Đã tạo user mới với Name='{userIngame.Name}', Gold={userIngame.Gold}");
 
                 SceneManager.LoadScene("FakeLoading");
 

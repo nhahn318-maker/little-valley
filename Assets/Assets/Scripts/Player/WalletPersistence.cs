@@ -47,7 +47,13 @@ public class WalletPersistence : MonoBehaviour {
         if (string.IsNullOrEmpty(uid) || wallet == null) return;
 
         databaseManager.WriteObject($"Users/{uid}/profile/Gold", wallet.Gold);
-        Debug.Log($"[WalletPersistence] Saved Gold = {wallet.Gold} -> Users/{uid}/profile/Gold");
+
+        // Tự động cập nhật leaderboard khi Gold thay đổi
+        if (LeaderboardManager.Instance != null)
+        {
+            string playerName = LoadDataManager.userInGame?.Name ?? "Player";
+            LeaderboardManager.Instance.UpdatePlayerEntry(wallet.Gold, playerName);
+        }
     }
 
     IEnumerator LoadGoldFromFirebase()

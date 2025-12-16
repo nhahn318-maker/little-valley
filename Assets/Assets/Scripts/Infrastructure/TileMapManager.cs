@@ -71,6 +71,18 @@ public class TileMapManager : MonoBehaviour {
     [SerializeField] private List<TileBase> cliffTiles_Winter = new List<TileBase>();
 
     private Dictionary<TileBase, int> cliffTileToIndexMap = new Dictionary<TileBase, int>();
+    
+    [Header("Ground Tiles by Season")]
+    [Tooltip("Danh sách ground tiles cho mùa Xuân (cơ sở, cùng số lượng/thứ tự ở các mùa khác)")]
+    [SerializeField] private List<TileBase> groundTiles_Spring = new List<TileBase>();
+    [Tooltip("Danh sách ground tiles cho mùa Hạ (phải cùng số lượng và thứ tự với Spring)")]
+    [SerializeField] private List<TileBase> groundTiles_Summer = new List<TileBase>();
+    [Tooltip("Danh sách ground tiles cho mùa Thu (phải cùng số lượng và thứ tự với Spring)")]
+    [SerializeField] private List<TileBase> groundTiles_Fall = new List<TileBase>();
+    [Tooltip("Danh sách ground tiles cho mùa Đông (phải cùng số lượng và thứ tự với Spring)")]
+    [SerializeField] private List<TileBase> groundTiles_Winter = new List<TileBase>();
+
+    private Dictionary<TileBase, int> groundTileToIndexMap = new Dictionary<TileBase, int>();
 
     [Header("Crop tiles (small -> big)")]
     [SerializeField] private List<TileBase> lstTb_Beetroot;
@@ -114,11 +126,6 @@ public class TileMapManager : MonoBehaviour {
         {
             seasonManager.OnSeasonChanged += OnSeasonChanged;
             hasSubscribedToSeasonEvent = true;
-            Debug.Log("[TileMapManager] Awake: Đã subscribe vào OnSeasonChanged event");
-        }
-        else if (seasonManager == null)
-        {
-            Debug.LogWarning("[TileMapManager] Awake: SeasonManager là NULL! Sẽ thử tìm lại trong Start().");
         }
     }
 
@@ -158,13 +165,11 @@ public class TileMapManager : MonoBehaviour {
             seasonManager = FindObjectOfType<SeasonManager>();
             if (seasonManager != null)
             {
-                Debug.Log("[TileMapManager] Start: Đã tự động tìm thấy SeasonManager");
                 // Subscribe nếu chưa subscribe trong Awake()
                 if (!hasSubscribedToSeasonEvent)
                 {
                     seasonManager.OnSeasonChanged += OnSeasonChanged;
                     hasSubscribedToSeasonEvent = true;
-                    Debug.Log("[TileMapManager] Start: Đã subscribe vào OnSeasonChanged event");
                 }
             }
         }
@@ -172,26 +177,24 @@ public class TileMapManager : MonoBehaviour {
         // Khởi tạo và áp dụng grass tiles (chỉ khi đã có seasonManager và map đã load)
         if (seasonManager != null)
         {
-            // Khởi tạo grass / water / cliff tile mapping
+            // Khởi tạo grass / water / cliff / ground tile mapping
             InitializeGrassTileMapping();
             InitializeWaterTileMapping();
             InitializeCliffTileMapping();
+            InitializeGroundTileMapping();
             
-            // Áp dụng grass / water / cliff tiles cho mùa hiện tại
-            if (tm_Grass != null || tm_Water != null || tm_Cliff != null)
+            // Áp dụng grass / water / cliff / ground tiles cho mùa hiện tại
+            if (tm_Grass != null || tm_Water != null || tm_Cliff != null || tm_Ground != null)
             {
                 Season currentSeason = seasonManager.GetCurrentSeason();
-                Debug.Log($"[TileMapManager] Start: Mùa hiện tại: {currentSeason}, đang áp dụng grass/water/cliff tiles...");
                 if (tm_Grass != null)
                     ApplyGrassTilesForSeason(currentSeason);
                 if (tm_Water != null)
                     ApplyWaterTilesForSeason(currentSeason);
                 if (tm_Cliff != null)
                     ApplyCliffTilesForSeason(currentSeason);
-            }
-            else
-            {
-                Debug.LogWarning("[TileMapManager] Start: tm_Grass/tm_Water/tm_Cliff is NULL! Không thể áp dụng tiles theo mùa.");
+                if (tm_Ground != null)
+                    ApplyGroundTilesForSeason(currentSeason);
             }
         }
         else
@@ -213,34 +216,31 @@ public class TileMapManager : MonoBehaviour {
     /// </summary>
     private void OnSeasonChanged(Season newSeason)
     {
-        Debug.Log($"[TileMapManager] OnSeasonChanged được gọi! Mùa mới: {newSeason}");
-        
         // 1) Đổi grass tiles theo mùa mới
         if (tm_Grass != null)
         {
-            Debug.Log($"[TileMapManager] Bắt đầu đổi grass tiles cho mùa {newSeason}");
             ApplyGrassTilesForSeason(newSeason);
         }
         
         // 1b) Đổi water tiles theo mùa mới
         if (tm_Water != null)
         {
-            Debug.Log($"[TileMapManager] Bắt đầu đổi water tiles cho mùa {newSeason}");
             ApplyWaterTilesForSeason(newSeason);
         }
 
         // 1c) Đổi cliff tiles theo mùa mới
         if (tm_Cliff != null)
         {
-            Debug.Log($"[TileMapManager] Bắt đầu đổi cliff tiles cho mùa {newSeason}");
             ApplyCliffTilesForSeason(newSeason);
         }
         
-        // 2) Xóa các crop không phù hợp mùa mới
-        if (LoadDataManager.userInGame?.mapInGame?.lstTilemapDetail == null)
+        // 1d) Đổi ground tiles theo mùa mới
+        if (tm_Ground != null)
         {
-            Debug.LogWarning("[TileMapManager] LoadDataManager.userInGame.mapInGame.lstTilemapDetail is null!");
+            ApplyGroundTilesForSeason(newSeason);
         }
+        
+        // 2) Xóa các crop không phù hợp mùa mới
 
         bool anyChanged = false;
         int removedCount = 0;
@@ -266,7 +266,6 @@ public class TileMapManager : MonoBehaviour {
 
             if (anyChanged)
             {
-                Debug.Log($"[TileMapManager] Đã xóa {removedCount} crop không phù hợp mùa {seasonManager.GetSeasonName(newSeason)}");
             }
         }
     }
@@ -332,7 +331,6 @@ public class TileMapManager : MonoBehaviour {
                 details.Add(new TilemapDetail(x, y, TilemapState.Grass));
         
         LoadDataManager.userInGame.mapInGame = new Map(details);
-        Debug.Log($"[TileMapManager] Generated map với bounds: {bounds}, tổng số tiles: {details.Count}");
     }
 
     public void RenderMap(Map map)
@@ -439,7 +437,6 @@ public class TileMapManager : MonoBehaviour {
         // Nếu không tìm thấy, tạo mới và thêm vào list
         var newDetail = new TilemapDetail(x, y, TilemapState.Grass);
         list.Add(newDetail);
-        Debug.Log($"[TileMapManager] Đã tự động thêm tile ({x}, {y}) vào lstTilemapDetail");
         return newDetail;
     }
 
@@ -651,7 +648,6 @@ public class TileMapManager : MonoBehaviour {
                 if (loaded != null && loaded.lstTilemapDetail != null && loaded.lstTilemapDetail.Count > 0)
                 {
                     LoadDataManager.userInGame.mapInGame = loaded;
-                    Debug.Log("[TileMapManager] Map loaded: " + loaded.lstTilemapDetail.Count);
                 }
             }
             catch (Exception e)
@@ -775,8 +771,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
         
-        Debug.Log($"[TileMapManager] Đã khởi tạo grass tile mapping: {grassTileToIndexMap.Count} tiles");
-        Debug.Log($"[TileMapManager] Spring tiles: {grassTiles_Spring.Count}, Summer: {grassTiles_Summer.Count}, Fall: {grassTiles_Fall.Count}, Winter: {grassTiles_Winter.Count}");
     }
 
     /// <summary>
@@ -794,10 +788,25 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Đã khởi tạo cliff tile mapping: {cliffTileToIndexMap.Count} tiles");
-        Debug.Log($"[TileMapManager] Cliff Spring: {cliffTiles_Spring.Count}, Summer: {cliffTiles_Summer.Count}, Fall: {cliffTiles_Fall.Count}, Winter: {cliffTiles_Winter.Count}");
     }
 
+    /// <summary>
+    /// Khởi tạo mapping giữa ground tiles và index của chúng
+    /// </summary>
+    private void InitializeGroundTileMapping()
+    {
+        groundTileToIndexMap.Clear();
+
+        for (int i = 0; i < groundTiles_Spring.Count; i++)
+        {
+            if (groundTiles_Spring[i] != null)
+            {
+                groundTileToIndexMap[groundTiles_Spring[i]] = i;
+            }
+        }
+
+    }
+    
     /// <summary>
     /// Khởi tạo mapping giữa water tiles và index của chúng
     /// </summary>
@@ -814,8 +823,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Đã khởi tạo water tile mapping: {waterTileToIndexMap.Count} tiles");
-        Debug.Log($"[TileMapManager] Water Spring: {waterTiles_Spring.Count}, Summer: {waterTiles_Summer.Count}, Fall: {waterTiles_Fall.Count}, Winter: {waterTiles_Winter.Count}");
     }
     
     /// <summary>
@@ -869,6 +876,23 @@ public class TileMapManager : MonoBehaviour {
                 return cliffTiles_Winter;
             default:
                 return cliffTiles_Spring;
+        }
+    }
+    
+    private List<TileBase> GetGroundTilesForSeason(Season season)
+    {
+        switch (season)
+        {
+            case Season.Spring:
+                return groundTiles_Spring;
+            case Season.Summer:
+                return groundTiles_Summer;
+            case Season.Fall:
+                return groundTiles_Fall;
+            case Season.Winter:
+                return groundTiles_Winter;
+            default:
+                return groundTiles_Spring;
         }
     }
     
@@ -973,12 +997,13 @@ public class TileMapManager : MonoBehaviour {
     }
 
     /// <summary>
-    /// Tìm index của cliff tile trong Spring list
+    /// Tìm index của cliff tile trong Spring list (hoặc các mùa khác nếu không tìm thấy)
     /// </summary>
     private int FindCliffTileIndex(TileBase tile)
     {
         if (tile == null) return -1;
 
+        // Thử tìm trong Spring list trước
         for (int i = 0; i < cliffTiles_Spring.Count; i++)
         {
             if (cliffTiles_Spring[i] != null)
@@ -990,7 +1015,7 @@ public class TileMapManager : MonoBehaviour {
                 }
             }
         }
-
+        
         // Nếu không tìm thấy trong Spring, thử các mùa khác
         for (int i = 0; i < cliffTiles_Summer.Count; i++)
         {
@@ -1016,7 +1041,55 @@ public class TileMapManager : MonoBehaviour {
                 return i;
             }
         }
+        
+        return -1;
+    }
+    
+    /// <summary>
+    /// Tìm index của ground tile trong Spring list
+    /// </summary>
+    private int FindGroundTileIndex(TileBase tile)
+    {
+        if (tile == null) return -1;
 
+        for (int i = 0; i < groundTiles_Spring.Count; i++)
+        {
+            if (groundTiles_Spring[i] != null)
+            {
+                if (groundTiles_Spring[i] == tile ||
+                    groundTiles_Spring[i].name == tile.name)
+                {
+                    return i;
+                }
+            }
+        }
+        
+        // Nếu không tìm thấy trong Spring, thử các mùa khác
+        for (int i = 0; i < groundTiles_Summer.Count; i++)
+        {
+            if (groundTiles_Summer[i] != null &&
+                (groundTiles_Summer[i] == tile || groundTiles_Summer[i].name == tile.name))
+            {
+                return i;
+            }
+        }
+        for (int i = 0; i < groundTiles_Fall.Count; i++)
+        {
+            if (groundTiles_Fall[i] != null &&
+                (groundTiles_Fall[i] == tile || groundTiles_Fall[i].name == tile.name))
+            {
+                return i;
+            }
+        }
+        for (int i = 0; i < groundTiles_Winter.Count; i++)
+        {
+            if (groundTiles_Winter[i] != null &&
+                (groundTiles_Winter[i] == tile || groundTiles_Winter[i].name == tile.name))
+            {
+                return i;
+            }
+        }
+        
         return -1;
     }
     
@@ -1056,7 +1129,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
         
-        Debug.Log($"[TileMapManager] Bắt đầu đổi grass tiles cho mùa {season}. Số tiles target: {targetTiles.Count} (null: {nullTargetCount})");
         
         int swappedCount = 0;
         int notFoundCount = 0;
@@ -1067,8 +1139,6 @@ public class TileMapManager : MonoBehaviour {
         BoundsInt bounds = tm_Grass.cellBounds;
         bounds.min -= new Vector3Int(1, 1, 0);
         bounds.max += new Vector3Int(1, 1, 0);
-        
-        Debug.Log($"[TileMapManager] Duyệt qua bounds: min={bounds.min}, max={bounds.max}, total cells={(bounds.max.x - bounds.min.x) * (bounds.max.y - bounds.min.y)}");
         
         for (int x = bounds.min.x; x < bounds.max.x; x++)
         {
@@ -1122,18 +1192,9 @@ public class TileMapManager : MonoBehaviour {
             }
         }
         
-        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} grass tiles cho mùa {season}. Đã đúng: {alreadyCorrectCount}, Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
 
         // Force refresh để Animated Tile cập nhật ngay sau khi swap
         tm_Grass.RefreshAllTiles();
-        
-        if (swappedCount == 0 && notFoundCount > 0)
-        {
-            Debug.LogError($"[TileMapManager] KHÔNG ĐỔI ĐƯỢC TILE NÀO! Có thể tiles trong tilemap không khớp với tiles trong list. Hãy kiểm tra:");
-            Debug.LogError("[TileMapManager] 1. Tiles trong tilemap có giống với tiles trong grassTiles_Spring không?");
-            Debug.LogError("[TileMapManager] 2. Tất cả các list (Spring, Summer, Fall, Winter) đã được gán đầy đủ chưa?");
-            Debug.LogError("[TileMapManager] 3. Số lượng tiles trong mỗi list có giống nhau không?");
-        }
     }
 
     /// <summary>
@@ -1170,7 +1231,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Bắt đầu đổi water tiles cho mùa {season}. Số tiles target: {targetTiles.Count} (null: {nullTargetCount})");
 
         int swappedCount = 0;
         int notFoundCount = 0;
@@ -1225,7 +1285,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} water tiles cho mùa {season}. Đã đúng: {alreadyCorrectCount}, Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
         tm_Water.RefreshAllTiles();
     }
 
@@ -1263,7 +1322,6 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Bắt đầu đổi cliff tiles cho mùa {season}. Số tiles target: {targetTiles.Count} (null: {nullTargetCount})");
 
         int swappedCount = 0;
         int notFoundCount = 0;
@@ -1280,7 +1338,23 @@ public class TileMapManager : MonoBehaviour {
 
                 if (currentTile != null)
                 {
-                    int tileIndex = FindCliffTileIndex(currentTile);
+                    // Thử dùng dictionary mapping trước (nhanh hơn)
+                    int tileIndex = -1;
+                    if (cliffTileToIndexMap.ContainsKey(currentTile))
+                    {
+                        tileIndex = cliffTileToIndexMap[currentTile];
+                    }
+                    else
+                    {
+                        // Nếu không tìm thấy trong dictionary, thử tìm bằng name
+                        tileIndex = FindCliffTileIndex(currentTile);
+                        
+                        // Nếu tìm thấy, thêm vào dictionary để lần sau nhanh hơn
+                        if (tileIndex >= 0)
+                        {
+                            cliffTileToIndexMap[currentTile] = tileIndex;
+                        }
+                    }
 
                     if (tileIndex >= 0 && tileIndex < targetTiles.Count)
                     {
@@ -1321,19 +1395,122 @@ public class TileMapManager : MonoBehaviour {
             }
         }
 
-        Debug.Log($"[TileMapManager] Đã đổi {swappedCount} cliff tiles cho mùa {season}. Đã đúng: {alreadyCorrectCount}, Không tìm thấy: {notFoundCount}, Null tiles: {nullTileCount}");
-
         // Force refresh để Animated Tile cập nhật ngay sau khi swap
         if (tm_Cliff != null)
         {
             tm_Cliff.RefreshAllTiles();
-            Debug.Log($"[TileMapManager] Đã refresh cliff tilemap để cập nhật animated tiles");
         }
         
         if (swappedCount == 0 && notFoundCount > 0)
         {
             Debug.LogError($"[TileMapManager] KHÔNG ĐỔI ĐƯỢC CLIFF TILE NÀO! Có thể tiles trong tilemap không khớp với tiles trong list. Hãy kiểm tra:");
             Debug.LogError("[TileMapManager] 1. Tiles trong cliff tilemap có giống với tiles trong cliffTiles_Spring không?");
+            Debug.LogError("[TileMapManager] 2. Tất cả các list (Spring, Summer, Fall, Winter) đã được gán đầy đủ chưa?");
+            Debug.LogError("[TileMapManager] 3. Số lượng tiles trong mỗi list có giống nhau không?");
+        }
+    }
+    
+    /// <summary>
+    /// Áp dụng ground tiles cho mùa cụ thể
+    /// </summary>
+    private void ApplyGroundTilesForSeason(Season season)
+    {
+        if (tm_Ground == null)
+        {
+            Debug.LogWarning("[TileMapManager] tm_Ground is null! Không thể đổi ground tiles.");
+            return;
+        }
+
+        List<TileBase> targetTiles = GetGroundTilesForSeason(season);
+        if (targetTiles == null || targetTiles.Count == 0)
+        {
+            Debug.LogWarning($"[TileMapManager] Không có ground tiles cho mùa {season}. Dùng Spring tiles.");
+            targetTiles = groundTiles_Spring;
+        }
+
+        if (targetTiles.Count == 0)
+        {
+            Debug.LogWarning("[TileMapManager] Không có ground tiles nào được gán! Bỏ qua đổi ground.");
+            return;
+        }
+
+        int nullTargetCount = 0;
+        for (int i = 0; i < targetTiles.Count; i++)
+        {
+            if (targetTiles[i] == null)
+            {
+                nullTargetCount++;
+                Debug.LogWarning($"[TileMapManager] Ground target tile tại index {i} cho mùa {season} là NULL!");
+            }
+        }
+
+
+        int swappedCount = 0;
+        int notFoundCount = 0;
+        int nullTileCount = 0;
+        int alreadyCorrectCount = 0;
+
+        BoundsInt bounds = tm_Ground.cellBounds;
+        for (int x = bounds.min.x; x < bounds.max.x; x++)
+        {
+            for (int y = bounds.min.y; y < bounds.max.y; y++)
+            {
+                var cell = new Vector3Int(x, y, 0);
+                TileBase currentTile = tm_Ground.GetTile(cell);
+
+                if (currentTile != null)
+                {
+                    int tileIndex = FindGroundTileIndex(currentTile);
+
+                    if (tileIndex >= 0 && tileIndex < targetTiles.Count)
+                    {
+                        TileBase targetTile = targetTiles[tileIndex];
+                        if (targetTile != null)
+                        {
+                            if (currentTile != targetTile)
+                            {
+                                tm_Ground.SetTile(cell, targetTile);
+                                swappedCount++;
+                            }
+                            else
+                            {
+                                alreadyCorrectCount++;
+                            }
+                        }
+                        else
+                        {
+                            nullTileCount++;
+                            if (nullTileCount <= 3)
+                            {
+                                Debug.LogWarning($"[TileMapManager] Ground target tile tại index {tileIndex} là NULL! Current tile: {currentTile.name}");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        notFoundCount++;
+                        if (notFoundCount <= 5) // Log first 5 để debug
+                        {
+                            Debug.LogWarning($"[TileMapManager] Không tìm thấy index cho ground tile '{currentTile.name}' (tại cell {cell}). TileIndex: {tileIndex}, TargetCount: {targetTiles.Count}");
+                            Debug.LogWarning($"[TileMapManager] Tile này KHÔNG có trong groundTiles_Spring list! Hãy kiểm tra:");
+                            Debug.LogWarning($"[TileMapManager] 1. Tiles trong ground tilemap có giống với tiles trong groundTiles_Spring không?");
+                            Debug.LogWarning($"[TileMapManager] 2. Hoặc thêm tile này vào groundTiles_Spring list");
+                        }
+                    }
+                }
+            }
+        }
+
+        // Force refresh để Animated Tile cập nhật ngay sau khi swap
+        if (tm_Ground != null)
+        {
+            tm_Ground.RefreshAllTiles();
+        }
+        
+        if (swappedCount == 0 && notFoundCount > 0)
+        {
+            Debug.LogError($"[TileMapManager] KHÔNG ĐỔI ĐƯỢC GROUND TILE NÀO! Có thể tiles trong tilemap không khớp với tiles trong list. Hãy kiểm tra:");
+            Debug.LogError("[TileMapManager] 1. Tiles trong ground tilemap có giống với tiles trong groundTiles_Spring không?");
             Debug.LogError("[TileMapManager] 2. Tất cả các list (Spring, Summer, Fall, Winter) đã được gán đầy đủ chưa?");
             Debug.LogError("[TileMapManager] 3. Số lượng tiles trong mỗi list có giống nhau không?");
         }
