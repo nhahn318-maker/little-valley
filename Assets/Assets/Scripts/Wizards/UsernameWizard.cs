@@ -12,12 +12,26 @@ public class UsernameWizard : MonoBehaviour {
     
     // Lưu trạng thái raycast của các UI element khác để restore sau
     private List<CanvasGroup> disabledCanvasGroups = new List<CanvasGroup>();
+    // Lưu trạng thái raycast của wizard panel background để restore sau
+    private CanvasGroup wizardPanelCanvasGroup;
+    private bool wizardPanelBlocksRaycastsOriginal = true;
 
     private void Awake()
     {
         // Đảm bảo wizardPanel ẩn ban đầu
         if (wizardPanel != null)
             wizardPanel.SetActive(false);
+        
+        // Chuẩn bị CanvasGroup cho wizard panel để có thể control raycast
+        if (wizardPanel != null)
+        {
+            wizardPanelCanvasGroup = wizardPanel.GetComponent<CanvasGroup>();
+            if (wizardPanelCanvasGroup == null)
+            {
+                wizardPanelCanvasGroup = wizardPanel.AddComponent<CanvasGroup>();
+            }
+            wizardPanelBlocksRaycastsOriginal = wizardPanelCanvasGroup.blocksRaycasts;
+        }
     }
 
     void Start()
@@ -80,6 +94,13 @@ public class UsernameWizard : MonoBehaviour {
             // Tạm thời disable raycast của Toolbar và UI HUD để không block click
             DisableRaycastForOtherUI();
             
+            // Disable raycast cho wizard panel background để cho phép click đi qua để di chuyển player
+            // Chỉ các element tương tác bên trong (InputField, Button) mới chặn raycast
+            if (wizardPanelCanvasGroup != null)
+            {
+                wizardPanelCanvasGroup.blocksRaycasts = false;
+            }
+            
             // Mở panel
             wizardPanel.SetActive(true);
             
@@ -102,6 +123,8 @@ public class UsernameWizard : MonoBehaviour {
             wizardPanel.SetActive(false);
             // Restore raycast của các UI element khác
             RestoreRaycastForOtherUI();
+            // Restore raycast của wizard panel
+            RestoreWizardPanelRaycast();
         }
     }
     
@@ -170,6 +193,17 @@ public class UsernameWizard : MonoBehaviour {
         disabledCanvasGroups.Clear();
     }
     
+    /// <summary>
+    /// Restore raycast của wizard panel về trạng thái ban đầu
+    /// </summary>
+    private void RestoreWizardPanelRaycast()
+    {
+        if (wizardPanelCanvasGroup != null)
+        {
+            wizardPanelCanvasGroup.blocksRaycasts = wizardPanelBlocksRaycastsOriginal;
+        }
+    }
+    
     private IEnumerator FocusInputField()
     {
         // Đợi một frame để UI được render
@@ -214,5 +248,30 @@ public class UsernameWizard : MonoBehaviour {
         
         // Restore raycast của các UI element khác
         RestoreRaycastForOtherUI();
+        // Restore raycast của wizard panel
+        RestoreWizardPanelRaycast();
+        
+        // Hiển thị thư chào mừng sau khi nhập tên xong
+        StartCoroutine(ShowWelcomeLetterAfterNameInput());
+    }
+    
+    /// <summary>
+    /// Hiển thị thư chào mừng sau khi người dùng đã nhập tên
+    /// </summary>
+    private IEnumerator ShowWelcomeLetterAfterNameInput()
+    {
+        // Chờ một chút để đảm bảo UI đã đóng hoàn toàn
+        yield return new WaitForSeconds(0.5f);
+        
+        // Kiểm tra và hiển thị thư chào mừng nếu chưa đọc
+        if (WelcomeLetterManager.Instance != null)
+        {
+            Debug.Log("[UsernameWizard] Đã nhập tên xong, kiểm tra thư chào mừng...");
+            yield return StartCoroutine(WelcomeLetterManager.Instance.CoCheckAndShowWelcomeLetter());
+        }
+        else
+        {
+            Debug.LogWarning("[UsernameWizard] WelcomeLetterManager.Instance is null!");
+        }
     }
 }

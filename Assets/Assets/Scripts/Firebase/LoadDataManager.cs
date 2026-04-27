@@ -41,6 +41,9 @@ public class LoadDataManager : MonoBehaviour {
     
     private void OnEnable()
     {
+        // Update firebaseUser khi scene mới load (quan trọng cho trường hợp đăng ký mới)
+        firebaseUser = FirebaseAuth.DefaultInstance.CurrentUser;
+        
         // Reload data khi scene mới load (đảm bảo có data mới nhất)
         if (firebaseUser != null)
         {
@@ -59,6 +62,12 @@ public class LoadDataManager : MonoBehaviour {
 
     public void GetUserIngame()
     {
+        if (firebaseUser == null)
+        {
+            Debug.LogWarning("[LoadDataManager] firebaseUser is null, không thể load data");
+            return;
+        }
+        
         reference.Child("Users").Child(firebaseUser.UserId).Child("profile")
         .GetValueAsync().ContinueWithOnMainThread(task => {
             if (task.IsCompleted)
@@ -67,11 +76,32 @@ public class LoadDataManager : MonoBehaviour {
                 if (snapshot.Exists)
                 {
                     userInGame = JsonConvert.DeserializeObject<User>(snapshot.GetRawJsonValue());
+                    
+                    // Nếu tài khoản cũ chưa có GameStartTime, khởi tạo nó (bắt đầu từ mùa xuân)
+                    if (userInGame.GameStartTime == 0)
+                    {
+                        userInGame.GameStartTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                        // Lưu lại GameStartTime lên Firebase
+                        reference.Child("Users").Child(firebaseUser.UserId).Child("profile").Child("GameStartTime")
+                            .SetValueAsync(userInGame.GameStartTime).ContinueWithOnMainThread(saveTask =>
+                            {
+                                if (saveTask.IsCompleted)
+                                {
+                                    Debug.Log($"[LoadDataManager] Đã khởi tạo GameStartTime cho tài khoản cũ: {userInGame.GameStartTime}");
+                                }
+                                else
+                                {
+                                    Debug.LogWarning($"[LoadDataManager] Không thể lưu GameStartTime: {saveTask.Exception}");
+                                }
+                            });
+                    }
                 }
                 else
                 {
                     Debug.LogWarning("Profile node not found, tạo mặc định.");
                     userInGame = new User { Name = "", Gold = 0, Diamond = 0 };
+                    // Set GameStartTime cho tài khoản mới
+                    userInGame.GameStartTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 }
                 
                 // Bắn event khi data đã load xong
@@ -84,6 +114,22 @@ public class LoadDataManager : MonoBehaviour {
                 OnUserDataLoaded?.Invoke();
             }
         });
+    }
+    
+    /// <summary>
+    /// Update firebaseUser từ FirebaseAuth (dùng khi đăng ký/đăng nhập mới)
+    /// </summary>
+    public static void UpdateFirebaseUser()
+    {
+        firebaseUser = FirebaseAuth.DefaultInstance.CurrentUser;
+        if (firebaseUser != null)
+        {
+            LoadDataManager instance = FindObjectOfType<LoadDataManager>();
+            if (instance != null)
+            {
+                instance.GetUserIngame();
+            }
+        }
     }
 
 

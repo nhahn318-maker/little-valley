@@ -79,6 +79,7 @@ public class PlayerMovement : MonoBehaviour {
     [SerializeField] private GameObject shopBuildingPanel;
     [SerializeField] private GameObject shopAnimalPanel;
     [SerializeField] private GameObject chestPanel;
+    [SerializeField] private GameObject settingsPanel;
     [SerializeField] private RectTransform toolbarUIRoot;
 
     private Vector2 input;
@@ -148,12 +149,23 @@ public class PlayerMovement : MonoBehaviour {
 
     private bool IsUIPanelOpen()
     {
+        // Tự động tìm settings panel nếu chưa gán (lazy initialization)
+        if (settingsPanel == null)
+        {
+            SettingsPanelUI settingsPanelUI = FindObjectOfType<SettingsPanelUI>();
+            if (settingsPanelUI != null && settingsPanelUI.PanelRoot != null)
+            {
+                settingsPanel = settingsPanelUI.PanelRoot;
+            }
+        }
+        
         return (inventoryBackground != null && inventoryBackground.activeSelf) ||
                (shopPanel != null && shopPanel.activeSelf) ||
                (shopCropPanel != null && shopCropPanel.activeSelf) ||
                (shopBuildingPanel != null && shopBuildingPanel.activeSelf) ||
                (shopAnimalPanel != null && shopAnimalPanel.activeSelf) ||
-               (chestPanel != null && chestPanel.activeSelf);
+               (chestPanel != null && chestPanel.activeSelf) ||
+               (settingsPanel != null && settingsPanel.activeSelf);
     }
 
     private void HandleMouseInput()
@@ -183,6 +195,14 @@ public class PlayerMovement : MonoBehaviour {
         if (Input.GetMouseButtonDown(0))
         {
             Debug.Log("[PlayerMovement] Left click detected");
+            
+            // Kiểm tra xem click có vào wizard panel không (chỉ các element tương tác)
+            if (IsPointerOverWizardPanel())
+            {
+                Debug.Log("[PlayerMovement] Click vào wizard panel, không di chuyển player");
+                return;
+            }
+            
             if (IsPointerOverToolbar())
             {
                 // Kiểm tra xem có phải click vào UI element (Slot_UI, Button) không
@@ -397,6 +417,54 @@ public class PlayerMovement : MonoBehaviour {
                 return true;
             }
         }
+        return false;
+    }
+    
+    /// <summary>
+    /// Kiểm tra xem click có vào wizard panel (hoặc các element tương tác của nó) không
+    /// </summary>
+    private bool IsPointerOverWizardPanel()
+    {
+        if (EventSystem.current == null)
+            return false;
+        
+        // Tìm UsernameWizard component
+        UsernameWizard wizard = FindObjectOfType<UsernameWizard>();
+        if (wizard == null)
+            return false;
+        
+        // Kiểm tra xem wizard panel có đang active không
+        // Tìm GameObject có tên "WizardPanel"
+        GameObject wizardPanel = GameObject.Find("WizardPanel");
+        if (wizardPanel == null || !wizardPanel.activeInHierarchy)
+            return false;
+        
+        // Raycast để kiểm tra xem click có vào wizard panel hoặc các element con của nó không
+        PointerEventData pointerData = new PointerEventData(EventSystem.current)
+        {
+            position = Input.mousePosition
+        };
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointerData, results);
+        
+        foreach (var result in results)
+        {
+            // Kiểm tra xem có phải là wizard panel hoặc element con của nó không
+            if (result.gameObject.transform.IsChildOf(wizardPanel.transform) || 
+                result.gameObject == wizardPanel)
+            {
+                // Kiểm tra xem có phải là element tương tác không (InputField, Button)
+                if (result.gameObject.GetComponent<InputField>() != null ||
+                    result.gameObject.GetComponent<Button>() != null ||
+                    result.gameObject.GetComponentInParent<InputField>() != null ||
+                    result.gameObject.GetComponentInParent<Button>() != null)
+                {
+                    Debug.Log($"[PlayerMovement] Click vào element tương tác của wizard panel: {result.gameObject.name}");
+                    return true;
+                }
+            }
+        }
+        
         return false;
     }
 

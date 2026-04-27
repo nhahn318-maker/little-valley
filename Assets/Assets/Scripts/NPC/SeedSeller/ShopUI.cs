@@ -30,6 +30,7 @@ public class ShopUI : MonoBehaviour {
     [SerializeField] private BuildingShopDB buildingDB;   // ★ asset chứa list Coop/Barn
     [SerializeField] private BuildingPlacer placer;       // ★ script Build Mode của bạn
     [SerializeField] private Wallet wallet;               // ★ (tuỳ chọn) để check đủ tiền
+    [SerializeField] private GameObject upgradeHouseButtonPrefab; // Prefab button upgrade house
 
 
 
@@ -157,7 +158,7 @@ public class ShopUI : MonoBehaviour {
                 var row = go.GetComponent<ShopRowUI>();
                 if (!row) { Debug.LogWarning("[ShopUI] itemPrefab thiếu ShopRowUI."); Destroy(go); continue; }
 
-                // Dùng Setup hiện có của bạn (hiển thị như “Mua”)
+                // Dùng Setup hiện có của bạn (hiển thị như "Mua")
                 row.Setup(ShopMode.Buy, def.displayName, def.price, def.icon, () =>
                 {
                     // (tuỳ chọn) chặn nếu không đủ vàng
@@ -172,6 +173,10 @@ public class ShopUI : MonoBehaviour {
                 // row.SetExtra($"{def.sizeInCells.x}×{def.sizeInCells.y} • Sức chứa {def.capacity}");
                 // row.SetInteractable(wallet ? wallet.CanAfford(def.price) : true);
 			}
+			
+			// Thêm button upgrade house sau danh sách building
+			AddUpgradeHouseButton();
+			
 			SnapScrollToTop();
 			return; // ĐÃ xử lý xong Building
         }
@@ -292,5 +297,61 @@ public class ShopUI : MonoBehaviour {
         }
 
         return false;
+    }
+    
+    /// <summary>
+    /// Thêm button upgrade house vào danh sách
+    /// </summary>
+    private void AddUpgradeHouseButton()
+    {
+        if (HouseUpgradeManager.Instance == null)
+        {
+            Debug.LogWarning("[ShopUI] HouseUpgradeManager.Instance is null, không thể thêm button upgrade house");
+            return;
+        }
+        
+        // Kiểm tra đã upgrade chưa
+        if (HouseUpgradeManager.Instance.GetCurrentLevel() >= 2)
+        {
+            // Đã upgrade rồi, không hiển thị button
+            return;
+        }
+        
+        // Dùng itemPrefab hoặc upgradeHouseButtonPrefab nếu có
+        GameObject buttonPrefab = upgradeHouseButtonPrefab != null ? upgradeHouseButtonPrefab : itemPrefab;
+        if (buttonPrefab == null)
+        {
+            Debug.LogWarning("[ShopUI] Không có prefab để tạo button upgrade house");
+            return;
+        }
+        
+        var go = Instantiate(buttonPrefab, listParent);
+        var row = go.GetComponent<ShopRowUI>();
+        if (!row)
+        {
+            Debug.LogWarning("[ShopUI] Prefab thiếu ShopRowUI component, không thể tạo button upgrade house");
+            Destroy(go);
+            return;
+        }
+        
+        // Setup button upgrade house
+        row.Setup(ShopMode.Buy, "Upgrade House", 100, null, () =>
+        {
+            if (HouseUpgradeManager.Instance != null)
+            {
+                bool success = HouseUpgradeManager.Instance.UpgradeHouse();
+                if (success)
+                {
+                    Debug.Log("[ShopUI] ✅ Đã upgrade house thành công!");
+                    CloseShop();
+                }
+                else
+                {
+                    Debug.LogWarning("[ShopUI] Không thể upgrade house! Kiểm tra điều kiện: 1 SmallRock, 1 Wood, 100 Gold");
+                }
+            }
+        });
+        
+        Debug.Log("[ShopUI] Đã thêm button upgrade house vào danh sách");
     }
 }

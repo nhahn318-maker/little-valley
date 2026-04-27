@@ -24,13 +24,25 @@ public class DayAndNightManager : MonoBehaviour {
     private double _timeOffsetSeconds = 0;
 
     /// <summary>
-    /// GameTime tuyệt đối (giây) = UnixNow (giây) * dayMultiplayer + offset.
-    /// Dùng giá trị này để đo chênh lệch thời gian trong game, bền vững qua phiên chơi.
+    /// GameTime tuyệt đối (giây) tính từ thời gian bắt đầu của tài khoản hiện tại.
+    /// Mỗi tài khoản có thời gian riêng, luôn bắt đầu từ mùa xuân (ngày 0).
+    /// Công thức: (UnixNow - GameStartTime) * dayMultiplayer + offset
     /// </summary>
     public double GetGameSecondsAbsolute()
     {
         long unixNow = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        return (unixNow * (double)dayMultiplayer) + _timeOffsetSeconds;
+        
+        // Kiểm tra xem user đã được load chưa
+        if (LoadDataManager.userInGame == null || LoadDataManager.userInGame.GameStartTime == 0)
+        {
+            // Nếu chưa có user data, tạm thời dùng Unix time (fallback)
+            // Nhưng sẽ được cập nhật khi user data được load
+            return (unixNow * (double)dayMultiplayer) + _timeOffsetSeconds;
+        }
+        
+        // Tính thời gian game dựa trên GameStartTime của tài khoản
+        long elapsedRealSeconds = unixNow - LoadDataManager.userInGame.GameStartTime;
+        return (elapsedRealSeconds * (double)dayMultiplayer) + _timeOffsetSeconds;
     }
 
     /// <summary>
